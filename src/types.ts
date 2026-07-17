@@ -49,6 +49,7 @@ export interface User {
   baptismalName?: string;
   profilePicture?: string;
   lastLogin?: string;
+  password?: string;
   createdAt: string;
 }
 

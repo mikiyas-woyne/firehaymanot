@@ -78,7 +78,8 @@ export default function App() {
       case 'settings':
       case 'logs':
       case 'backup':
-        return <Settings user={user} activeTab={activeTab} setActiveTab={setActiveTab} />;
+      case 'edit-profile':
+        return <Settings user={user} activeTab={activeTab} setActiveTab={setActiveTab} onUserUpdate={setUser} />;
       default:
         return <Dashboard user={user} onNavigate={setActiveTab} />;
     }

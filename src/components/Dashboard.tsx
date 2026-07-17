@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { User, UserRole, Class, Student, Teacher, ChurchEvent, Announcement, Exam, ExamResult } from '../types';
 import { LocalDB } from '../data';
+import { formatEthiopianDate } from '../utils/ethiopianCalendar';
 
 interface DashboardProps {
   user: User;
@@ -74,7 +75,7 @@ export default function Dashboard({ user, onNavigate }: DashboardProps) {
   }, []);
 
   const getGregorianDateString = () => {
-    return 'አርብ ሐምሌ 17 ቀን 2026 እ.ኤ.አ';
+    return formatEthiopianDate(new Date()) + " (ኢትዮጵያ ዘመን አቆጣጠር)";
   };
 
   // Roles checking
@@ -737,7 +738,7 @@ export default function Dashboard({ user, onNavigate }: DashboardProps) {
                     <p className="text-[10px] leading-relaxed opacity-85">{ann.description}</p>
                     <div className="flex items-center justify-between text-[8px] font-bold opacity-70">
                       <span>ዒላማ፦ {ann.targetAudience}</span>
-                      <span>ቀን፦ {ann.publishDate}</span>
+                      <span>ቀን፦ {formatEthiopianDate(ann.publishDate)}</span>
                     </div>
                   </div>
                 ))}
@@ -753,7 +754,7 @@ export default function Dashboard({ user, onNavigate }: DashboardProps) {
                     <div className="w-2 h-2 rounded-full bg-blue-900 mt-1.5 shrink-0"></div>
                     <div>
                       <p className="font-semibold text-slate-700 leading-none">{log.action}</p>
-                      <p className="text-[9px] text-slate-400 mt-1">አድራጊ፦ {log.username} ({log.role}) • {log.timestamp.split('T')[0]}</p>
+                      <p className="text-[9px] text-slate-400 mt-1">አድራጊ፦ {log.username} ({log.role}) • {formatEthiopianDate(log.timestamp)}</p>
                     </div>
                   </div>
                 ))}

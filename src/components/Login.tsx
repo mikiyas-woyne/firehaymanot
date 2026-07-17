@@ -52,7 +52,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         (u) =>
           (u.username.toLowerCase() === username.toLowerCase() ||
             u.email.toLowerCase() === username.toLowerCase()) &&
-          password.length >= 4 // simple validation for demo purposes
+          (u.password ? u.password === password : password.length >= 4)
       );
 
       if (!matchedUser) {
@@ -125,7 +125,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
             role: UserRole.PARENT,
             status: parentMatch.status,
             phoneNumber: parentMatch.phoneNumber,
-            churchName: 'ደብረ ሰላም ቅዱስ እስጢፋኖስ ቤተ ክርስቲያን',
+            churchName: 'አሸዋ ሜዳ ደብረ መንክራት መድሃኒአለም እና ቅዱስ ሚካኤል ቤተክርስቲያን',
             profilePicture: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200',
             createdAt: new Date().toISOString()
           };

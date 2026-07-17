@@ -29,7 +29,7 @@ import {
   X,
   RefreshCw
 } from 'lucide-react';
-import { Student, Class, Teacher, AccountStatus, User } from '../types';
+import { Student, Class, Teacher, AccountStatus, User, UserRole } from '../types';
 import { LocalDB } from '../data';
 
 interface StudentsProps {
@@ -75,7 +75,7 @@ export default function Students({ user }: StudentsProps) {
     nationality: 'ኢትዮጵያዊ',
     baptismalName: '',
     baptismDate: '',
-    churchName: 'ደብረ ሰላም ቅዱስ እስጢፋኖስ ቤተ ክርስቲያን',
+    churchName: 'አሸዋ ሜዳ ደብረ መንክራት መድሃኒአለም እና ቅዱስ ሚካኤል ቤተክርስቲያን',
     photo: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=200',
     fatherName: '',
     motherName: '',
