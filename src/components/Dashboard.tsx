@@ -149,13 +149,6 @@ export default function Dashboard({ user, onNavigate }: DashboardProps) {
                   <Users className="w-4 h-4" />
                   የክፍሌን ልጆች እይ (Classmates)
                 </button>
-                <button
-                  onClick={() => onNavigate('courses')}
-                  className="bg-white/10 hover:bg-white/15 text-white border border-white/25 font-semibold px-4 py-2 rounded-xl transition-all text-xs flex items-center gap-2 cursor-pointer"
-                >
-                  <BookOpen className="w-4 h-4" />
-                  የክፍሌ ኮርሶች
-                </button>
               </div>
             </div>
 
@@ -418,18 +411,11 @@ export default function Dashboard({ user, onNavigate }: DashboardProps) {
 
               <div className="pt-2 flex flex-wrap gap-2">
                 <button
-                  onClick={() => onNavigate('attendance')}
+                  onClick={() => onNavigate('students')}
                   className="bg-amber-400 hover:bg-amber-300 text-blue-950 font-bold px-4 py-2 rounded-xl transition-all shadow-md active:scale-95 text-xs flex items-center gap-2 cursor-pointer"
                 >
-                  <CalendarDays className="w-4 h-4" />
-                  የመገኘት መዝገብ አስገባ (Take Attendance)
-                </button>
-                <button
-                  onClick={() => onNavigate('exams')}
-                  className="bg-white/10 hover:bg-white/15 text-white border border-white/25 font-semibold px-4 py-2 rounded-xl transition-all text-xs flex items-center gap-2 cursor-pointer"
-                >
-                  <Award className="w-4 h-4" />
-                  ፈተና እና ውጤት አስገባ
+                  <Users className="w-4 h-4" />
+                  የእኔን ተማሪዎች እይ (My Students)
                 </button>
               </div>
             </div>
@@ -450,12 +436,10 @@ export default function Dashboard({ user, onNavigate }: DashboardProps) {
         </div>
 
         {/* Stats row for Teacher */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[
             { title: 'የእኔ የመማሪያ ክፍሎች', val: assignedClasses.length, desc: 'የተመደቡባቸው ክፍሎች', icon: BookOpen },
-            { title: 'የእኔ ተማሪዎች', val: myStudents.length, desc: 'በአጠቃላይ የሚማሩ', icon: GraduationCap },
-            { title: 'የመገኘት አማካይ', val: '94.2%', desc: 'የሳምንታዊ መዝገብ', icon: CalendarDays },
-            { title: 'የፈተናዎች ብዛት', val: exams.length, desc: 'የተዘጋጁ ፈተናዎች', icon: FileText }
+            { title: 'የእኔ ተማሪዎች', val: myStudents.length, desc: 'በአጠቃላይ የሚማሩ', icon: GraduationCap }
           ].map((c, i) => {
             const Icon = c.icon;
             return (
@@ -477,59 +461,37 @@ export default function Dashboard({ user, onNavigate }: DashboardProps) {
         </div>
 
         {/* Assigned Classes List */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-4">
-            <div className="border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-bold text-slate-800">የተመደቡብኝ የመማሪያ ክፍሎች ዝርዝር (My Classes)</h3>
-              <p className="text-xs text-slate-400">የክፍሎቹን መረጃ፣ የዕድሜ ክልል እና የአቅም ገደብ ይመልከቱ</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {assignedClasses.map((cls) => {
-                const clsStudents = students.filter(s => s.currentClassId === cls.id);
-                return (
-                  <div
-                    key={cls.id}
-                    className="p-4 rounded-2xl border border-slate-100 bg-slate-50 space-y-3"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span
-                        className="px-2.5 py-1 rounded-full text-[10px] font-extrabold"
-                        style={{ backgroundColor: cls.classColor + '15', color: cls.classColor }}
-                      >
-                        {cls.name}
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-semibold">ክፍል፦ {cls.roomNumber || 'A-101'}</span>
-                    </div>
-                    <p className="text-xs text-slate-500 leading-relaxed font-medium">{cls.description || 'የዜማ እና የስነ-ምግባር ትምህርት መማሪያ ክፍል።'}</p>
-                    <div className="flex justify-between items-center text-[10px] text-slate-400 font-bold pt-2 border-t border-slate-200">
-                      <span>ዕድሜ፦ {cls.ageGroup}</span>
-                      <span className="text-blue-900">የተማሪዎች ብዛት፦ {clsStudents.length} / {cls.maxCapacity}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+        <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-4">
+          <div className="border-b border-slate-100 pb-3">
+            <h3 className="text-sm font-bold text-slate-800">የተመደቡብኝ የመማሪያ ክፍሎች ዝርዝር (My Classes)</h3>
+            <p className="text-xs text-slate-400">የክፍሎቹን መረጃ፣ የዕድሜ ክልል እና የአቅም ገደብ ይመልከቱ</p>
           </div>
 
-          {/* Upcoming Programs */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-3">የሰንበት ፕሮግራሞች (Schedule)</h3>
-            <div className="space-y-3">
-              {events.map((ev) => (
-                <div key={ev.id} className="flex items-start gap-3 text-xs">
-                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 flex flex-col items-center justify-center font-bold font-mono shrink-0">
-                    <span className="text-[8px] leading-none">ሐምሌ</span>
-                    <span className="text-sm leading-none mt-0.5">{ev.date.split('-')[2]}</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {assignedClasses.map((cls) => {
+              const clsStudents = students.filter(s => s.currentClassId === cls.id);
+              return (
+                <div
+                  key={cls.id}
+                  className="p-4 rounded-2xl border border-slate-100 bg-slate-50 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className="px-2.5 py-1 rounded-full text-[10px] font-extrabold"
+                      style={{ backgroundColor: cls.classColor + '15', color: cls.classColor }}
+                    >
+                      {cls.name}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-semibold">ክፍል፦ {cls.roomNumber || 'A-101'}</span>
                   </div>
-                  <div>
-                    <h4 className="font-bold text-slate-800 truncate">{ev.title}</h4>
-                    <p className="text-[10px] text-slate-500 line-clamp-1">{ev.description}</p>
-                    <p className="text-[9px] text-slate-400 font-bold mt-0.5">🕒 {ev.startTime} | 📍 {ev.location}</p>
+                  <p className="text-xs text-slate-500 leading-relaxed font-medium">{cls.description || 'የዜማ እና የስነ-ምግባር ትምህርት መማሪያ ክፍል።'}</p>
+                  <div className="flex justify-between items-center text-[10px] text-slate-400 font-bold pt-2 border-t border-slate-200">
+                    <span>ዕድሜ፦ {cls.ageGroup}</span>
+                    <span className="text-blue-900">የተማሪዎች ብዛት፦ {clsStudents.length} / {cls.maxCapacity}</span>
                   </div>
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
       </div>
