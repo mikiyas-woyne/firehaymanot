@@ -1,0 +1,6 @@
+{
+  "name": "ፍሬ ሃይማኖት የተማሪዎች አስተዳደር",
+  "description": "የፍሬ ሃይማኖት ሰንበት ትምህርት ቤት የተማሪዎች፣ መምህራን እና ትምህርት አስተዳደር ስርዓት",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
