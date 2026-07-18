@@ -19,6 +19,7 @@ import Certificates from './components/Certificates';
 import ChurchEvents from './components/ChurchEvents';
 import Settings from './components/Settings';
 import Courses from './components/Courses';
+import ToastContainer from './components/Toast';
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -120,7 +121,11 @@ export default function App() {
           <img
             src={user.profilePicture || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200'}
             alt={user.fullNameAmharic}
-            className="w-8 h-8 rounded-full object-cover border border-amber-400"
+            onClick={() => {
+              setActiveTab('edit-profile');
+            }}
+            className="w-8 h-8 rounded-full object-cover border border-amber-400 cursor-pointer hover:scale-105 active:scale-95 transition-all"
+            title="መገለጫ አሻሽል (Edit Profile)"
           />
         </div>
       </header>
@@ -151,6 +156,7 @@ export default function App() {
           {renderContent()}
         </div>
       </main>
+      <ToastContainer />
     </div>
   );
 }

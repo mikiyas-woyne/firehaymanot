@@ -48,6 +48,7 @@ export interface User {
   churchName: string;
   baptismalName?: string;
   profilePicture?: string;
+  telegramUsername?: string;
   lastLogin?: string;
   password?: string;
   createdAt: string;
@@ -104,6 +105,7 @@ export interface Student {
 
   status: AccountStatus;
   registrationDate: string;
+  telegramUsername?: string;
   username?: string;
   password?: string;
 }
@@ -128,6 +130,7 @@ export interface Teacher {
   assignedClassIds: string[];
   status: AccountStatus;
   joiningDate: string;
+  telegramUsername?: string;
   username?: string;
   password?: string;
 }

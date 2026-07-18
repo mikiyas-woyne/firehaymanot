@@ -18,10 +18,12 @@ import {
   TrendingUp,
   X,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Upload
 } from 'lucide-react';
 import { Teacher, Class, AccountStatus } from '../types';
 import { LocalDB } from '../data';
+import { triggerToast } from './Toast';
 
 interface TeachersProps {
   userRole: string;
@@ -80,6 +82,22 @@ export default function Teachers({ userRole }: TeachersProps) {
     }
   };
 
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) {
+        triggerToast('የምስሉ መጠን ከ 2MB መብለጥ የለበትም!', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormData({ ...formData, photo: reader.result as string });
+        triggerToast('የመምህሩ ፎቶ በተሳካ ሁኔታ ተጭኗል!', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (formStep < 3) {
@@ -104,6 +122,7 @@ export default function Teachers({ userRole }: TeachersProps) {
       LocalDB.saveTeachers(updated);
       setTeachers(updated);
       LocalDB.addLog('u-1', 'admin', 'አስተዳዳሪ', 'የመምህር መረጃን አስተካከለ', formData.fullNameAmharic);
+      triggerToast('የመምህር መረጃ በተሳካ ሁኔታ ተስተካክሏል!', 'success');
     } else {
       const nextId = teacherList.length + 1001;
       const teacherId = `SMS-TC-${nextId}`;
@@ -120,12 +139,12 @@ export default function Teachers({ userRole }: TeachersProps) {
       LocalDB.saveTeachers(updated);
       setTeachers(updated);
       LocalDB.addLog('u-1', 'admin', 'አስተዳዳሪ', 'አዲስ መምህር መዘገበ', newTeacher.fullNameAmharic);
+      triggerToast(`መምህሩ በተሳካ ሁኔታ ተመዝግቧል። መለያ ቁጥሩ፦ ${teacherId}`, 'success');
     }
 
     setShowAddModal(false);
     setFormStep(1);
     setFormError('');
-    alert('የአስፈላጊ መምህር ምዝገባ በተሳካ ሁኔታ ተጠናቋል!');
   };
 
   // Filter teachers list
@@ -272,13 +291,29 @@ export default function Teachers({ userRole }: TeachersProps) {
                   </button>
 
                   {userRole !== 'ወላጅ' && userRole !== 'ተማሪ' && (
-                    <button
-                      onClick={() => handleArchiveTeacher(tc.id)}
-                      className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      አግድ
-                    </button>
+                    <>
+                      <button
+                        onClick={() => {
+                          setSelectedTeacher(tc);
+                          setFormData({ ...tc });
+                          setIsEditMode(true);
+                          setFormStep(1);
+                          setShowAddModal(true);
+                        }}
+                        className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-lg font-bold flex items-center gap-1 cursor-pointer"
+                        title="አስተካክል"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                        አስተካክል
+                      </button>
+                      <button
+                        onClick={() => handleArchiveTeacher(tc.id)}
+                        className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        አግድ
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -331,7 +366,7 @@ export default function Teachers({ userRole }: TeachersProps) {
             <div className="bg-gradient-to-r from-blue-950 to-blue-900 p-5 text-white flex items-center justify-between shrink-0">
               <h2 className="text-sm font-extrabold flex items-center gap-1.5">
                 <Users className="w-5 h-5 text-amber-400" />
-                አዲስ መምህር መመዝገቢያ ፎርም
+                {isEditMode ? 'የመምህር መረጃ ማስተካከያ ፎርም' : 'አዲስ መምህር መመዝገቢያ ፎርም'}
               </h2>
               <button type="button" onClick={() => setShowAddModal(false)} className="text-white">
                 <X className="w-6 h-6" />
@@ -400,6 +435,34 @@ export default function Teachers({ userRole }: TeachersProps) {
                         placeholder="አድራሻ"
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none"
                       />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="block font-semibold">ቴሌግራም መለያ ስም (Telegram Username)</label>
+                      <input
+                        type="text"
+                        value={formData.telegramUsername || ''}
+                        onChange={(e) => setFormData({ ...formData, telegramUsername: e.target.value.replace('@', '') })}
+                        placeholder="e.g. johndoe (ያለ @ ምልክት)"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-semibold">የመምህር ፎቶግራፍ (Teacher Photo)</label>
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={formData.photo || 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&q=80&w=200'}
+                          alt="preview"
+                          className="w-10 h-10 rounded-xl object-cover border border-slate-200"
+                        />
+                        <label className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-250 rounded-xl cursor-pointer font-bold text-slate-600 transition-all text-[11px]">
+                          <Upload className="w-3.5 h-3.5 text-slate-500" />
+                          ፎቶ ምረጥ
+                          <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                        </label>
+                      </div>
                     </div>
                   </div>
                 </div>

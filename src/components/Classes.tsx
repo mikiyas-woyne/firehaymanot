@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { Class, Student, Teacher, AttendanceRecord, AttendanceStatus } from '../types';
 import { LocalDB } from '../data';
+import { triggerToast } from './Toast';
+import { TelegramService } from '../utils/telegram';
 
 interface ClassesProps {
   userRole: string;
@@ -143,7 +145,7 @@ export default function Classes({ userRole }: ClassesProps) {
     e.preventDefault();
 
     if (!formData.name || !formData.maxCapacity) {
-      alert('እባክዎ የክፍሉን ስም እና የተማሪዎችን ብዛት ገደብ ያስገቡ።');
+      triggerToast('እባክዎ የክፍሉን ስም እና የተማሪዎችን ብዛት ገደብ ያስገቡ።', 'error');
       return;
     }
 
@@ -159,6 +161,19 @@ export default function Classes({ userRole }: ClassesProps) {
       LocalDB.saveClasses(updated);
       setClasses(updated);
       LocalDB.addLog('u-1', 'admin', 'አስተዳዳሪ', 'የመማሪያ ክፍል መረጃን አስተካከለ', formData.name);
+      
+      // Notify assigned teacher
+      if (formData.assignedTeacherId) {
+        const assignedTeacher = teachers.find(t => t.id === formData.assignedTeacherId);
+        if (assignedTeacher && assignedTeacher.telegramUsername) {
+          TelegramService.broadcast(
+            'ክፍል (Class)',
+            'የክፍል ምደባ ማስተካከያ',
+            `ሰላም መምህር ${assignedTeacher.fullNameAmharic}፣ "${formData.name}" ክፍል መርሐ ግብር ላይ ለውጥ ተደርጓል። እባክዎ በስርዓቱ ገብተው ይመልከቱ።`,
+            'ለመምህራን'
+          );
+        }
+      }
     } else {
       const newClass: Class = {
         ...(formData as Class),
@@ -169,10 +184,31 @@ export default function Classes({ userRole }: ClassesProps) {
       LocalDB.saveClasses(updated);
       setClasses(updated);
       LocalDB.addLog('u-1', 'admin', 'አስተዳዳሪ', 'አዲስ የመማሪያ ክፍል ፈጠረ', newClass.name);
+
+      // Notify the assigned teacher on Telegram!
+      if (newClass.assignedTeacherId) {
+        const assignedTeacher = teachers.find(t => t.id === newClass.assignedTeacherId);
+        if (assignedTeacher && assignedTeacher.telegramUsername) {
+          TelegramService.broadcast(
+            'ክፍል (Class)',
+            'አዲስ የክፍል መርሐ ግብር ምደባ',
+            `እንኳን ደስ አለዎት! አዲስ የሰንበት ትምህርት ቤት መማሪያ ክፍል ተመድቦልዎታል፦\nክፍል፦ ${newClass.name}\nየዕድሜ ክልል፦ ${newClass.ageGroup || 'ያልተገለጸ'}\nክፍል ቁጥር፦ ${newClass.roomNumber || 'ያልተገለጸ'}።`,
+            'ለመምህራን'
+          );
+        }
+      }
+
+      // Also alert all students/parents!
+      TelegramService.broadcast(
+        'ክፍል (Class)',
+        'አዲስ የመማሪያ ክፍል ምዝገባ ተከፍቷል!',
+        `አዲስ የሰንበት ትምህርት ቤት መማሪያ ክፍል ተከፍቷል፦ "${newClass.name}" (${newClass.ageGroup || 'ለሁሉም'})። መመዝገብ የምትፈልጉ ተማሪዎች በክፍሉ መመዝገብ ትችላላችሁ።`,
+        'ለተማሪዎች'
+      );
     }
 
     setShowAddModal(false);
-    alert('የመማሪያ ክፍሉ መረጃ በተሳካ ሁኔታ ተቀምጧል!');
+    triggerToast('የመማሪያ ክፍሉ መረጃ በተሳካ ሁኔታ ተቀምጧል!', 'success');
   };
 
   const handleDeleteClass = (id: string, name: string) => {
@@ -181,7 +217,7 @@ export default function Classes({ userRole }: ClassesProps) {
       LocalDB.saveClasses(updated);
       setClasses(updated);
       LocalDB.addLog('u-1', 'admin', 'አስተዳዳሪ', 'የመማሪያ ክፍልን ሰረዘ', name);
-      alert('የመማሪያ ክፍሉ በተሳካ ሁኔታ ተሰርዟል!');
+      triggerToast('የመማሪያ ክፍሉ በተሳካ ሁኔታ ተሰርዟል!', 'success');
     }
   };
 

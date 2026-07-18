@@ -34,6 +34,15 @@ import { LocalDB } from '../data';
 import * as XLSX from 'xlsx';
 import JSZip from 'jszip';
 import { formatEthiopianDate } from '../utils/ethiopianCalendar';
+import { triggerToast } from './Toast';
+import { 
+  isFirebaseActive, 
+  getFirebaseProjectId, 
+  pushAllLocalDataToCloud, 
+  pullAllCloudDataToLocal 
+} from '../firebase';
+import { Cloud, CloudLightning, CloudOff, RefreshCw } from 'lucide-react';
+
 
 interface SettingsProps {
   user: User;
@@ -69,6 +78,10 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
   const [editPassword, setEditPassword] = useState('');
   const [editImage, setEditImage] = useState(user.profilePicture || '');
 
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncLogs, setSyncLogs] = useState<string[]>([]);
+
+
   // Load database
   useEffect(() => {
     setSettings(LocalDB.getSettings());
@@ -98,7 +111,7 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
     LocalDB.addLog(user.id, user.username, user.role, 'የስርዓቱን አጠቃላይ ቅንጅቶች ቀየረ');
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 3000);
-    alert('የስርዓቱ መቆጣጠሪያ ቅንጅቶች በተሳካ ሁኔታ ተቀምጠዋል!');
+    triggerToast('የስርዓቱ መቆጣጠሪያ ቅንጅቶች በተሳካ ሁኔታ ተቀምጠዋል!', 'success');
   };
 
   const handleExportExcelBackup = () => {
@@ -415,17 +428,33 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
     }
   };
 
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) {
+        triggerToast('የምስሉ መጠን ከ 2MB መብለጥ የለበትም!', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setEditImage(reader.result as string);
+        triggerToast('የመገለጫ ምስሉ በተሳካ ሁኔታ ተጭኗል!', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editName || !editUsername) {
-      alert('እባክዎ ሁሉንም መስኮች በአግባቡ ይሙሉ!');
+      triggerToast('እባክዎ ሁሉንም መስኮች በአግባቡ ይሙሉ!', 'error');
       return;
     }
 
     const allUsers = LocalDB.getUsers();
     const userConflict = allUsers.find(u => u.username.toLowerCase() === editUsername.toLowerCase() && u.id !== user.id);
     if (userConflict) {
-      alert('ይህ የመለያ ስም (username) ቀድሞ ጥቅም ላይ ውሏል፤ እባክዎ ሌላ ይምረጡ!');
+      triggerToast('ይህ የመለያ ስም (username) ቀድሞ ጥቅም ላይ ውሏል፤ እባክዎ ሌላ ይምረጡ!', 'error');
       return;
     }
 
@@ -461,7 +490,7 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
     }
 
     LocalDB.addLog(user.id, user.username, user.role, 'የሱፐር-አድሚን መገለጫ አካውንት መረጃዎችን አሻሻለ');
-    alert('የመገለጫ አካውንት መረጃዎ በተሳካ ሁኔታ ተሻሽሏል!');
+    triggerToast('የመገለጫ አካውንት መረጃዎ በተሳካ ሁኔታ ተሻሽሏል!', 'success');
   };
 
   const handleDownloadReportCardImage = () => {
@@ -654,9 +683,138 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
       LocalDB.saveLogs([]);
       setAuditLogs([]);
       LocalDB.addLog(user.id, user.username, user.role, 'የደህንነት መዛግብትን በሙሉ አጠፋ');
-      alert('የደህንነት መዛግብት በተሳካ ሁኔታ ተደምስሰዋል!');
+      triggerToast('የደህንነት መዛግብት በተሳካ ሁኔታ ተደምስሰዋል!', 'success');
     }
   };
+
+  const handleSystemWipe = () => {
+    if (window.confirm('ትኩረት፦ ሁሉንም የተመዘገቡ ተማሪዎች፣ አስተማሪዎች፣ ክፍሎች፣ እና የሰንበት ትምህርት ቤት መረጃዎች በሙሉ መደምሰስ እና ስርዓቱን ወደ መጀመሪያው ባዶ ይዘት መመለስ ይፈልጋሉ?')) {
+      if (window.confirm('ይህ ድርጊት የገባችሁበትን የሱፐር አድሚን መለያ ብቻ አስቀርቶ ሌላውን በሙሉ ያጠፋል! እርግጠኛ ነዎት?')) {
+        LocalDB.resetDatabase();
+        triggerToast('ስርዓቱ ሙሉ በሙሉ ጸድቷል! ገጹ አሁን በራስ-ሰር ይጫናል...', 'success');
+        setTimeout(() => {
+          window.location.reload();
+        }, 1500);
+      }
+    }
+  };
+
+  const handlePushToCloud = async () => {
+    if (!isFirebaseActive()) {
+      triggerToast('የፋየርቤዝ ግንኙነት ገና አልተዋቀረም! እባክዎ .env ላይ ምስጢራዊ ቁልፎቹን ይሙሉ!', 'error');
+      return;
+    }
+
+    if (!window.confirm('በአካባቢው (Local Storage) ያለውን መረጃ በሙሉ ወደ ማዕከላዊ የፋየርቤዝ ደመና ላይ መጫን ይፈልጋሉ? ይህ ደመናው ላይ ቀደም ሲል የነበረውን መረጃ ሊተካ ይችላል!')) {
+      return;
+    }
+
+    setIsSyncing(true);
+    setSyncLogs(['የደመና ግንኙነት በመመስረት ላይ...', 'የፋየርቤዝ ፕሮጀክት ተገኝቷል፡ ' + getFirebaseProjectId()]);
+
+    try {
+      // Gather all local database arrays
+      const payload = {
+        'sms_users': LocalDB.getUsers(),
+        'sms_students': LocalDB.getStudents(),
+        'sms_teachers': LocalDB.getTeachers(),
+        'sms_parents': LocalDB.getParents(),
+        'sms_classes': LocalDB.getClasses(),
+        'sms_attendance': LocalDB.getAttendance(),
+        'sms_exams': LocalDB.getExams(),
+        'sms_results': LocalDB.getResults(),
+        'sms_certificates': LocalDB.getCertificates(),
+        'sms_events': LocalDB.getEvents(),
+        'sms_announcements': LocalDB.getAnnouncements(),
+        'sms_courses': LocalDB.getCourses()
+      };
+
+      setSyncLogs(prev => [...prev, 'መረጃዎችን በቅደም ተከተል በማሸግ ላይ...', 'የመረጃዎች ስብስብ መጠን፦ ' + Object.values(payload).flat().length + ' መዝገቦች']);
+      
+      const result = await pushAllLocalDataToCloud(payload);
+      
+      if (result.success) {
+        setSyncLogs(prev => [
+          ...prev, 
+          'የደመና ስራው በተሳካ ሁኔታ ተጠናቋል!', 
+          `በጠቅላላው ${result.syncedCount} መረጃዎች ወደ Cloud Firestore ተጭነዋል።`
+        ]);
+        LocalDB.addLog(user.id, user.username, user.role, 'ሁሉንም የሰንበት ትምህርት ቤት መረጃዎች ወደ ፋየርቤዝ ደመና ሰቀለ (Push Sync)');
+        triggerToast('የሰንበት ትምህርት ቤት መረጃዎች ደመና ላይ በተሳካ ሁኔታ ተቀምጠዋል!', 'success');
+      } else {
+        setSyncLogs(prev => [...prev, 'ስህተት ገጥሟል፦ ' + result.error]);
+        triggerToast('መረጃዎችን ወደ ደመና መጫን አልተቻለም።', 'error');
+      }
+    } catch (err: any) {
+      setSyncLogs(prev => [...prev, 'ስህተት፦ ' + (err.message || String(err))]);
+      triggerToast('የማዕከላዊ ግንኙነት ስህተት አጋጥሟል።', 'error');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handlePullFromCloud = async () => {
+    if (!isFirebaseActive()) {
+      triggerToast('የፋየርቤዝ ግንኙነት ገና አልተዋቀረም! እባክዎ .env ላይ ምስጢራዊ ቁልፎቹን ይሙሉ!', 'error');
+      return;
+    }
+
+    if (!window.confirm('ከማዕከላዊ የፋየርቤዝ ደመና ላይ መረጃዎችን አውርደው በአካባቢዎ (Local Storage) ያለውን መረጃ መተካት ይፈልጋሉ? በአሁኑ ሰዓት በአካባቢዎ ያለ የተመዘገበ መረጃ በሙሉ ይጠፋል።')) {
+      return;
+    }
+
+    setIsSyncing(true);
+    setSyncLogs(['ከደመናው ላይ መረጃዎችን በመጠየቅ ላይ...', 'የፋየርቤዝ ፕሮጀክት ተገኝቷል፦ ' + getFirebaseProjectId()]);
+
+    try {
+      const result = await pullAllCloudDataToLocal();
+
+      if (result.success && result.data) {
+        const pulled = result.data;
+        setSyncLogs(prev => [...prev, 'መረጃዎች ከFirestore ተጎትተዋል፣ በአካባቢያዊ መቆጣጠሪያ ላይ በመጫን ላይ...']);
+
+        // Safely map and set each local table
+        if (pulled['sms_users'] && pulled['sms_users'].length > 0) localStorage.setItem('sms_users', JSON.stringify(pulled['sms_users']));
+        if (pulled['sms_students']) localStorage.setItem('sms_students', JSON.stringify(pulled['sms_students']));
+        if (pulled['sms_teachers']) localStorage.setItem('sms_teachers', JSON.stringify(pulled['sms_teachers']));
+        if (pulled['sms_parents']) localStorage.setItem('sms_parents', JSON.stringify(pulled['sms_parents']));
+        if (pulled['sms_classes']) localStorage.setItem('sms_classes', JSON.stringify(pulled['sms_classes']));
+        if (pulled['sms_attendance']) localStorage.setItem('sms_attendance', JSON.stringify(pulled['sms_attendance']));
+        if (pulled['sms_exams']) localStorage.setItem('sms_exams', JSON.stringify(pulled['sms_exams']));
+        if (pulled['sms_results']) localStorage.setItem('sms_results', JSON.stringify(pulled['sms_results']));
+        if (pulled['sms_certificates']) localStorage.setItem('sms_certificates', JSON.stringify(pulled['sms_certificates']));
+        if (pulled['sms_events']) localStorage.setItem('sms_events', JSON.stringify(pulled['sms_events']));
+        if (pulled['sms_announcements']) localStorage.setItem('sms_announcements', JSON.stringify(pulled['sms_announcements']));
+        if (pulled['sms_courses']) localStorage.setItem('sms_courses', JSON.stringify(pulled['sms_courses']));
+        
+        if (pulled['sms_settings'] && pulled['sms_settings'].length > 0) {
+          localStorage.setItem('sms_settings', JSON.stringify(pulled['sms_settings'][0]));
+        }
+
+        setSyncLogs(prev => [
+          ...prev, 
+          'የአካባቢያዊ መቆጣጠሪያው በተሳካ ሁኔታ ተዘምኗል!', 
+          'በቅርቡ ይህንን ገጽ በራስ-ሰር ሪፍሬሽ እናደርጋለን።'
+        ]);
+
+        LocalDB.addLog(user.id, user.username, user.role, 'ሁሉንም የሰንበት ትምህርት ቤት መረጃዎች ከፋየርቤዝ ደመና አወረደ (Pull Sync)');
+        triggerToast('ማዕከላዊ መረጃዎች በተሳካ ሁኔታ ወርደው ተጭነዋል!', 'success');
+
+        setTimeout(() => {
+          window.location.reload();
+        }, 1500);
+      } else {
+        setSyncLogs(prev => [...prev, 'ስህተት ገጥሟል፦ ' + (result.error || 'ባዶ መረጃ ተመልሷል')]);
+        triggerToast('መረጃዎችን ከደመና ማውረድ አልተቻለም።', 'error');
+      }
+    } catch (err: any) {
+      setSyncLogs(prev => [...prev, 'ስህተት፦ ' + (err.message || String(err))]);
+      triggerToast('የማዕከላዊ ግንኙነት ስህተት አጋጥሟል።', 'error');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
 
   // User credentials assign handling
   const handleOpenCredModal = (target: { id: string; role: 'student' | 'teacher'; fullName: string; username?: string; password?: string }) => {
@@ -879,6 +1037,18 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
             መገለጫዬን ቀይር (Edit Profile)
           </button>
         )}
+
+        <button
+          onClick={() => setActiveTab('firebase')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+            activeTab === 'firebase'
+              ? 'bg-blue-950 text-white shadow'
+              : 'bg-white hover:bg-slate-50 text-slate-600 border border-slate-200'
+          }`}
+        >
+          <Cloud className="w-4 h-4 text-sky-500 animate-pulse" />
+          የፋየርቤዝ ማዕከል (Firebase Center)
+        </button>
       </div>
 
       {/* CONTENT AREA BASED ON ACTIVETAB */}
@@ -1448,6 +1618,27 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
               </label>
             </div>
           </div>
+
+          {/* Wipe data section requested by user */}
+          <div className="bg-red-50/60 rounded-3xl p-5 border border-red-100 mt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="text-xs font-black text-red-900 flex items-center gap-1.5">
+                <Trash2 className="w-4.5 h-4.5 text-red-600 animate-bounce" />
+                የስርዓት መረጃዎችን በሙሉ አጽዳ (Clear All Seed Data)
+              </h3>
+              <p className="text-[11px] text-red-700 leading-relaxed max-w-2xl">
+                በስርዓቱ ውስጥ ያሉትን ሁሉንም የተመዘገቡ ተማሪዎች፣ አስተማሪዎች፣ ክፍሎች፣ እንቅስቃሴዎች እና የሙከራ መረጃዎችን በሙሉ ያጠፋል። ይህንን ሲያደርጉ ስርዓቱ ሙሉ በሙሉ ባዶ እና ለአዲስ አጠቃቀም ዝግጁ ይሆናል። (የሱፐር አድሚን መለያዎ አይጠፋም)።
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSystemWipe}
+              className="px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white font-extrabold rounded-xl shadow text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-transform active:scale-95"
+            >
+              <Trash2 className="w-4 h-4" />
+              መረጃዎችን በሙሉ አጽዳ
+            </button>
+          </div>
         </div>
       )}
 
@@ -1513,6 +1704,18 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 text-xs focus:outline-none"
                     placeholder="የምስል ዩአርኤል (Image URL)..."
                   />
+                  <div className="mt-2">
+                    <label className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-[10px] cursor-pointer border border-slate-300 transition-all active:scale-95">
+                      <Upload className="w-3.5 h-3.5 text-blue-900" />
+                      የራስዎን ምስል ይጫኑ (Upload Photo)
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -1565,6 +1768,165 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* SUB-SECTION: FIREBASE CENTRAL SYNCHRONIZATION CENTER */}
+      {activeTab === 'firebase' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-150 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-3">
+            <h2 className="text-sm font-extrabold text-blue-950 flex items-center gap-2">
+              <Cloud className="w-5 h-5 text-sky-500 animate-pulse" />
+              የፋየርቤዝ ማዕከላዊ የውሂብ ማመሳሰያ (Firebase Cloud Sync Center)
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              ይህ ማውጫ የሰንበት ትምህርት ቤቱን መረጃዎች በሙሉ ደመና ላይ (Cloud Firestore) ላይ በማስቀመጥ በየተጠቃሚዎች መካከል ቀጥታ ማመሳሰልን ይፈጥራል።
+            </p>
+          </div>
+
+          {/* Connection Status Card */}
+          <div className="p-5 rounded-2xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all duration-300 bg-slate-50 border-slate-200">
+            <div className="space-y-1.5 max-w-xl text-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black text-slate-700">የግንኙነት ሁኔታ፦</span>
+                {isFirebaseActive() ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping" />
+                    ከደመና ጋር ተገናኝቷል (Connected to Firestore)
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">
+                    <span className="w-2 h-2 rounded-full bg-slate-400" />
+                    በአካባቢው ብቻ (Local Storage Fallback)
+                  </span>
+                )}
+              </div>
+              <p className="text-slate-600 leading-relaxed text-[11px]">
+                {isFirebaseActive() ? (
+                  `ማዕከላዊ ግንኙነቱ እየሰራ ነው። በአሁኑ ሰዓት በሲስተሙ ውስጥ የሚያደርጓቸው ማናቸውም ለውጦች (የተማሪዎች ምዝገባ፣ መገኘት፣ ፈተና፣ ዝግጅት) በሙሉ በራስ-ሰር ደመናው (Cloud) ላይ ይቀመጣሉ። የፕሮጀክት መለያ (Project ID)፦ ${getFirebaseProjectId()}`
+                ) : (
+                  'በአሁኑ ሰዓት ማዕከላዊ የውሂብ ማመሳሰያው አልነቃም። መረጃዎችዎ በሙሉ በአሳሽዎ (Local Storage) ላይ በደህና ተቀምጠዋል። የግል ማዕከላዊ የፋየርቤዝ ዳታቤዝ ለማገናኘት በፕሮጀክቱ .env ፋይል ውስጥ ያሉትን የፋየርቤዝ ቁልፎች (VITE_FIREBASE_API_KEY፣ VITE_FIREBASE_PROJECT_ID ወዘተ) ይሙሉ።'
+                )}
+              </p>
+            </div>
+            <div className="shrink-0">
+              {isFirebaseActive() ? (
+                <div className="p-2 bg-emerald-100 rounded-2xl border border-emerald-200">
+                  <CloudLightning className="w-8 h-8 text-emerald-600 animate-pulse" />
+                </div>
+              ) : (
+                <div className="p-2 bg-slate-200 rounded-2xl border border-slate-300">
+                  <CloudOff className="w-8 h-8 text-slate-500" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Sync Operations */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+            {/* Push Sync Card */}
+            <div className="bg-slate-50/50 rounded-2xl p-5 border border-slate-200 flex flex-col justify-between space-y-4">
+              <div className="space-y-1.5">
+                <h3 className="font-extrabold text-blue-950 flex items-center gap-1.5">
+                  <Cloud className="w-4 h-4 text-sky-600" />
+                  የአገር ውስጥ መረጃዎችን ደመና ላይ ስቀል (Push Data to Cloud)
+                </h3>
+                <p className="text-slate-500 text-[11px] leading-relaxed">
+                  በአሁኑ ሰዓት በዚህ ኮምፒውተር/ስልክ ላይ ያሉትን ሁሉንም የሰንበት ትምህርት ቤት መረጃዎች (ተማሪዎች፣ አስተማሪዎች፣ መገኘት መዛግብት) በሙሉ በአንድ ላይ ወደ ፋየርቤዝ ክላውድ Firestore ይጭናል።
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isSyncing || !isFirebaseActive()}
+                onClick={handlePushToCloud}
+                className={`w-full py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 cursor-pointer transition-all border shadow-sm text-xs ${
+                  isFirebaseActive()
+                    ? 'bg-blue-950 text-white hover:bg-blue-900 border-blue-900 active:scale-95'
+                    : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                }`}
+              >
+                {isSyncing ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Upload className="w-4 h-4" />
+                )}
+                አሁን ወደ ደመና ስቀል (Push to Cloud)
+              </button>
+            </div>
+
+            {/* Pull Sync Card */}
+            <div className="bg-slate-50/50 rounded-2xl p-5 border border-slate-200 flex flex-col justify-between space-y-4">
+              <div className="space-y-1.5">
+                <h3 className="font-extrabold text-blue-950 flex items-center gap-1.5">
+                  <Database className="w-4 h-4 text-blue-900" />
+                  የደመና መረጃዎችን ወደዚህ ኮምፒውተር አውርድ (Pull Data from Cloud)
+                </h3>
+                <p className="text-slate-500 text-[11px] leading-relaxed">
+                  በፋየርቤዝ ማዕከላዊ የውሃብ ማጠራቀሚያ ውስጥ ያሉትን የሰንበት ትምህርት ቤት መረጃዎች በሙሉ ወደዚህ መቆጣጠሪያ ያወርዳል፤ በአሁኑ ሰዓት በአካባቢው ያለውን የሙከራ መረጃ በሙሉ ይተካል።
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isSyncing || !isFirebaseActive()}
+                onClick={handlePullFromCloud}
+                className={`w-full py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 cursor-pointer transition-all border shadow-sm text-xs ${
+                  isFirebaseActive()
+                    ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-500 active:scale-95'
+                    : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                }`}
+              >
+                {isSyncing ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                ከደመናው ላይ አውርድ (Pull from Cloud)
+              </button>
+            </div>
+          </div>
+
+          {/* Sync Activity Terminal Console */}
+          {syncLogs.length > 0 && (
+            <div className="space-y-2 text-xs">
+              <strong className="block font-black text-slate-700">የማመሳሰል ዝርዝር ሂደቶች (Live Sync Terminal Logs)፦</strong>
+              <div className="bg-slate-900 text-emerald-400 font-mono p-4 rounded-2xl text-[10px] leading-relaxed h-32 overflow-y-auto border border-slate-800 space-y-1">
+                {syncLogs.map((log, idx) => (
+                  <div key={idx} className="flex gap-2">
+                    <span className="text-slate-600 select-none">[{idx + 1}]</span>
+                    <span>{log}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Step-by-Step Configuration Guide (Visible always for helpful developer/user feedback) */}
+          <div className="space-y-4 pt-4 border-t border-slate-100 text-xs">
+            <h3 className="font-extrabold text-blue-950 flex items-center gap-1.5">
+              <ShieldAlert className="w-4.5 h-4.5 text-amber-500" />
+              ማዕከላዊ የፋየርቤዝ የደመና ግንኙነት መመሪያ (Configuration Guide)
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-[11px] leading-relaxed text-slate-600">
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/50 space-y-1.5">
+                <span className="font-black text-slate-800 block">1. የፋየርቤዝ ፕሮጀክት ፍጠሩ</span>
+                <p>
+                  ወደ <a href="https://console.firebase.google.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Firebase Console</a> በመሄድ አዲስ ፕሮጀክት ይፍጠሩ። በፕሮጀክቱ ውስጥ Firestore database እና Authenticationን ያግብሩ።
+                </p>
+              </div>
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/50 space-y-1.5">
+                <span className="font-black text-slate-800 block">2. የድር ምስክር ወረቀቶችን ውሰዱ</span>
+                <p>
+                  በፕሮጀክት ቅንጅቶች (Project Settings) ስር የ"Web App" መተግበሪያ በመፍጠር የFirebase configuration ቁልፎችን (API Key, Auth Domain, Project ID ወዘተ) ያግኙ።
+                </p>
+              </div>
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/50 space-y-1.5">
+                <span className="font-black text-slate-800 block">3. በአካባቢያዊ .env ላይ ይሙሉ</span>
+                <p>
+                  ቁልፎቹን በዚህ ፕሮጀክት `.env` ፋይል ውስጥ ይሙሉ (VITE_FIREBASE_API_KEY="የእርስዎ_ኪይ" ወዘተ)። ቁልፎቹን ሲሞሉ ይህ የፋየርቤዝ ማዕከል በራስ-ሰር ነቅቶ መስራት ይጀምራል!
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

@@ -23,6 +23,8 @@ import {
   ExamType,
   Course
 } from './types';
+import { isFirebaseActive, syncDocToCloud } from './firebase';
+
 
 // Migration to clear old local storage mock data on first load
 if (typeof window !== 'undefined' && !localStorage.getItem('sms_db_cleared_v4')) {
@@ -163,11 +165,28 @@ function setStored<T>(key: string, value: T): void {
 
 // Memory database object to access everything reactively
 export class LocalDB {
+  static syncArrayToCloud(colName: string, items: any[]) {
+    if (isFirebaseActive() && Array.isArray(items)) {
+      items.forEach(item => {
+        if (item && item.id) {
+          syncDocToCloud(colName, String(item.id), item);
+        }
+      });
+    }
+  }
+
+  static syncSettingsToCloud(settings: AppSettings) {
+    if (isFirebaseActive() && settings) {
+      syncDocToCloud('sms_settings', 'app_config', settings);
+    }
+  }
+
   static getUsers(): User[] {
     return getStored<User[]>(STORE_KEYS.USERS, seedUsers);
   }
   static saveUsers(data: User[]) {
     setStored(STORE_KEYS.USERS, data);
+    this.syncArrayToCloud('sms_users', data);
   }
 
   static getStudents(): Student[] {
@@ -175,6 +194,7 @@ export class LocalDB {
   }
   static saveStudents(data: Student[]) {
     setStored(STORE_KEYS.STUDENTS, data);
+    this.syncArrayToCloud('sms_students', data);
   }
 
   static getTeachers(): Teacher[] {
@@ -182,6 +202,7 @@ export class LocalDB {
   }
   static saveTeachers(data: Teacher[]) {
     setStored(STORE_KEYS.TEACHERS, data);
+    this.syncArrayToCloud('sms_teachers', data);
   }
 
   static getParents(): Parent[] {
@@ -189,6 +210,7 @@ export class LocalDB {
   }
   static saveParents(data: Parent[]) {
     setStored(STORE_KEYS.PARENTS, data);
+    this.syncArrayToCloud('sms_parents', data);
   }
 
   static getClasses(): Class[] {
@@ -196,6 +218,7 @@ export class LocalDB {
   }
   static saveClasses(data: Class[]) {
     setStored(STORE_KEYS.CLASSES, data);
+    this.syncArrayToCloud('sms_classes', data);
   }
 
   static getAttendance(): AttendanceRecord[] {
@@ -203,6 +226,7 @@ export class LocalDB {
   }
   static saveAttendance(data: AttendanceRecord[]) {
     setStored(STORE_KEYS.ATTENDANCE, data);
+    this.syncArrayToCloud('sms_attendance', data);
   }
 
   static getExams(): Exam[] {
@@ -210,6 +234,7 @@ export class LocalDB {
   }
   static saveExams(data: Exam[]) {
     setStored(STORE_KEYS.EXAMS, data);
+    this.syncArrayToCloud('sms_exams', data);
   }
 
   static getResults(): ExamResult[] {
@@ -217,6 +242,7 @@ export class LocalDB {
   }
   static saveResults(data: ExamResult[]) {
     setStored(STORE_KEYS.RESULTS, data);
+    this.syncArrayToCloud('sms_results', data);
   }
 
   static getCertificates(): Certificate[] {
@@ -224,6 +250,7 @@ export class LocalDB {
   }
   static saveCertificates(data: Certificate[]) {
     setStored(STORE_KEYS.CERTIFICATES, data);
+    this.syncArrayToCloud('sms_certificates', data);
   }
 
   static getEvents(): ChurchEvent[] {
@@ -231,6 +258,7 @@ export class LocalDB {
   }
   static saveEvents(data: ChurchEvent[]) {
     setStored(STORE_KEYS.EVENTS, data);
+    this.syncArrayToCloud('sms_events', data);
   }
 
   static getAnnouncements(): Announcement[] {
@@ -238,6 +266,7 @@ export class LocalDB {
   }
   static saveAnnouncements(data: Announcement[]) {
     setStored(STORE_KEYS.ANNOUNCEMENTS, data);
+    this.syncArrayToCloud('sms_announcements', data);
   }
 
   static getLogs(): AuditLog[] {
@@ -245,6 +274,7 @@ export class LocalDB {
   }
   static saveLogs(data: AuditLog[]) {
     setStored(STORE_KEYS.LOGS, data);
+    this.syncArrayToCloud('sms_logs', data);
   }
 
   static getCourses(): Course[] {
@@ -252,6 +282,7 @@ export class LocalDB {
   }
   static saveCourses(data: Course[]) {
     setStored(STORE_KEYS.COURSES, data);
+    this.syncArrayToCloud('sms_courses', data);
   }
 
   static getSettings(): AppSettings {
@@ -259,7 +290,9 @@ export class LocalDB {
   }
   static saveSettings(data: AppSettings) {
     setStored(STORE_KEYS.SETTINGS, data);
+    this.syncSettingsToCloud(data);
   }
+
 
   static getLoggedInUser(): User | null {
     return getStored<User | null>(STORE_KEYS.LOGGED_IN_USER, null);
@@ -283,6 +316,33 @@ export class LocalDB {
     };
     logs.unshift(newLog);
     this.saveLogs(logs);
+  }
+
+  static getTelegramLogs(): { id: string; timestamp: string; recipient: string; role: string; type: string; message: string; status: 'Sent' | 'Failed' }[] {
+    return getStored<any[]>('sms_telegram_logs', [
+      {
+        id: 'tlog-1',
+        timestamp: '2026-07-16T14:30:00.000Z',
+        recipient: '@marta_kidane',
+        role: 'ተማሪ',
+        type: 'ማስታወቂያ',
+        message: 'ማሳሰቢያ፡ ነገ ቅዳሜ ከቀኑ 7:00 ጀምሮ የሰንበት ትምህርት ቤት አጠቃላይ ጽዳት ስላለ ሁላችሁም እንድትገኙ።',
+        status: 'Sent'
+      },
+      {
+        id: 'tlog-2',
+        timestamp: '2026-07-15T09:15:00.000Z',
+        recipient: '@abreham_g',
+        role: 'መምህር',
+        type: 'ክፍል (Class)',
+        message: 'አዲስ የክፍል መርሐ ግብር ተመድቦልዎታል፡ ቅዱስ ያሬድ ክፍል እሁድ ጧት 2:30።',
+        status: 'Sent'
+      }
+    ]);
+  }
+
+  static saveTelegramLogs(data: any[]) {
+    setStored('sms_telegram_logs', data);
   }
 
   static resetDatabase() {

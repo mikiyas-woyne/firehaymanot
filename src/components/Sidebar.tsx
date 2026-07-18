@@ -162,16 +162,38 @@ export default function Sidebar({
       {/* Sidebar Footer with Logout & User Info */}
       <div className="p-3 border-t border-blue-900 bg-blue-950/40">
         {(!collapsed || mobileMenuOpen) && (
-          <div className="flex items-center gap-2 px-2.5 py-1.5 mb-2 rounded-xl bg-white/5 border border-white/10">
+          <div 
+            onClick={() => {
+              setActiveTab('edit-profile');
+              if (setMobileMenuOpen) setMobileMenuOpen(false);
+            }}
+            className="flex items-center gap-2 px-2.5 py-1.5 mb-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all cursor-pointer group"
+            title="መገለጫ አሻሽል (Edit Profile)"
+          >
+            <img
+              src={user.profilePicture || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200'}
+              alt={user.fullNameAmharic}
+              className="w-8 h-8 rounded-full object-cover border border-amber-400 group-hover:scale-105 transition-transform"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-white truncate group-hover:text-amber-300 transition-colors">{user.fullNameAmharic}</p>
+              <p className="text-[9px] text-amber-400 font-medium truncate">{user.role}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Collapsed view clickable avatar */}
+        {collapsed && !mobileMenuOpen && (
+          <div 
+            onClick={() => setActiveTab('edit-profile')}
+            className="flex justify-center mb-2 cursor-pointer hover:scale-110 transition-transform"
+            title="መገለጫ አሻሽል (Edit Profile)"
+          >
             <img
               src={user.profilePicture || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200'}
               alt={user.fullNameAmharic}
               className="w-8 h-8 rounded-full object-cover border border-amber-400"
             />
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-white truncate">{user.fullNameAmharic}</p>
-              <p className="text-[9px] text-amber-400 font-medium truncate">{user.role}</p>
-            </div>
           </div>
         )}
 

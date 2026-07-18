@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { Student, Class, Teacher, AccountStatus, User, UserRole } from '../types';
 import { LocalDB } from '../data';
+import { triggerToast } from './Toast';
 
 interface StudentsProps {
   user: User;
@@ -191,7 +192,7 @@ export default function Students({ user }: StudentsProps) {
       LocalDB.saveStudents(updatedList);
       setStudents(updatedList);
       LocalDB.addLog('u-1', 'admin', 'አስተዳዳሪ', 'የተማሪ መረጃን አስተካከለ', formData.fullNameAmharic);
-      alert('የተማሪው መረጃ በተሳካ ሁኔታ ተስተካክሏል!');
+      triggerToast('የተማሪው መረጃ በተሳካ ሁኔታ ተስተካክሏል!', 'success');
     } else {
       // Add mode - generate unique student ID and registration number
       const nextIdNum = studentsList.length + 2001;
@@ -209,7 +210,7 @@ export default function Students({ user }: StudentsProps) {
       LocalDB.saveStudents(updatedList);
       setStudents(updatedList);
       LocalDB.addLog('u-1', 'admin', 'አስተዳዳሪ', 'አዲስ ተማሪ መዘገበ', newStudent.fullNameAmharic);
-      alert(`ተማሪው በተሳካ ሁኔታ ተመዝግቧል። መለያ ቁጥሩ፦ ${studentId}`);
+      triggerToast(`ተማሪው በተሳካ ሁኔታ ተመዝግቧል። መለያ ቁጥሩ፦ ${studentId}`, 'success');
     }
 
     // Reset and close
@@ -1333,7 +1334,20 @@ export default function Students({ user }: StudentsProps) {
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block font-semibold text-slate-700">ተማሪ ፎቶግራፍ</label>
+                      <label className="block font-semibold text-slate-700">ቴሌግራም መለያ ስም (Telegram Username)</label>
+                      <input
+                        type="text"
+                        value={formData.telegramUsername || ''}
+                        onChange={(e) => setFormData({ ...formData, telegramUsername: e.target.value.replace('@', '') })}
+                        placeholder="e.g. johndoe (ያለ @ ምልክት)"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none text-slate-800 focus:bg-white font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="block font-semibold text-slate-700">ተማሪ ፎቶግራፍ (Student Photo)</label>
                       <div className="flex items-center gap-3">
                         <img
                           src={formData.photo || 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=200'}
