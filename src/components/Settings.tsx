@@ -84,11 +84,15 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
 
   // Load database
   useEffect(() => {
-    setSettings(LocalDB.getSettings());
-    setAuditLogs(LocalDB.getLogs());
-    setStudents(LocalDB.getStudents());
-    setTeachers(LocalDB.getTeachers());
-    setClasses(LocalDB.getClasses());
+    const loadData = () => {
+      setSettings(LocalDB.getSettings());
+      setAuditLogs(LocalDB.getLogs());
+      setStudents(LocalDB.getStudents());
+      setTeachers(LocalDB.getTeachers());
+      setClasses(LocalDB.getClasses());
+    };
+
+    loadData();
 
     // Load profile editing details
     setEditName(user.fullNameAmharic || '');
@@ -101,6 +105,9 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
     } else {
       setEditPassword('');
     }
+
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, [activeTab, user]);
 
   const handleSaveSettings = (e: React.FormEvent) => {

@@ -57,9 +57,15 @@ export default function Courses({ userRole }: CoursesProps) {
   const canManage = userRole === UserRole.SUPER_ADMIN || userRole === UserRole.ADMIN || userRole === UserRole.DIRECTOR;
 
   useEffect(() => {
-    setCourses(LocalDB.getCourses());
-    setClasses(LocalDB.getClasses());
-    setTeachers(LocalDB.getTeachers());
+    const loadData = () => {
+      setCourses(LocalDB.getCourses());
+      setClasses(LocalDB.getClasses());
+      setTeachers(LocalDB.getTeachers());
+    };
+
+    loadData();
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, []);
 
   const handleOpenAddModal = () => {

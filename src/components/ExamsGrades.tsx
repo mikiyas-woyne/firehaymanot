@@ -55,15 +55,24 @@ export default function ExamsGrades({ userRole }: ExamsGradesProps) {
   });
 
   useEffect(() => {
-    setExams(LocalDB.getExams());
-    setResults(LocalDB.getResults());
-    setStudents(LocalDB.getStudents());
-    const cls = LocalDB.getClasses();
-    setClasses(cls);
+    const loadData = () => {
+      setExams(LocalDB.getExams());
+      setResults(LocalDB.getResults());
+      setStudents(LocalDB.getStudents());
+      const cls = LocalDB.getClasses();
+      setClasses(cls);
 
-    if (cls.length > 0) {
-      setNewExamData((prev) => ({ ...prev, classId: cls[0].id }));
-    }
+      if (cls.length > 0) {
+        setNewExamData((prev) => {
+          if (prev.classId) return prev;
+          return { ...prev, classId: cls[0].id };
+        });
+      }
+    };
+
+    loadData();
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, []);
 
   const handleCreateExam = (e: React.FormEvent) => {

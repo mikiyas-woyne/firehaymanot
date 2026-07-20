@@ -90,6 +90,7 @@ async function startServer() {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no'); // Turn off Nginx/Proxy buffering!
     res.flushHeaders(); // Establish the stream immediately
 
     const clientId = nextClientId++;

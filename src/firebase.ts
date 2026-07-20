@@ -336,9 +336,18 @@ export function setupRealTimeSyncListeners(onSyncEvent?: (collectionName: string
 
     connectSSE();
 
+    // Backup polling every 8 seconds in case SSE drops or is blocked
+    const pollingInterval = setInterval(() => {
+      if (!isStopped) {
+        console.log('Running periodic backup database sync check...');
+        syncAllOnConnect();
+      }
+    }, 8000);
+
     return () => {
       isStopped = true;
       clearTimeout(reconnectTimeout);
+      clearInterval(pollingInterval);
       if (eventSource) {
         eventSource.close();
       }

@@ -46,28 +46,34 @@ export default function Certificates({ userRole }: CertificatesProps) {
   const [dateGranted, setDateGranted] = useState(new Date().toISOString().split('T')[0]);
 
   useEffect(() => {
-    setStudents(LocalDB.getStudents());
-    setClasses(LocalDB.getClasses());
+    const loadData = () => {
+      setStudents(LocalDB.getStudents());
+      setClasses(LocalDB.getClasses());
 
-    // Pull previously created mock certificates or generate initial ones
-    const stored = localStorage.getItem('sms_certificates');
-    if (stored) {
-      setCertificates(JSON.parse(stored));
-    } else {
-      const initial: GeneratedCertificate[] = [
-        {
-          id: 'cert-1',
-          studentAmharic: 'ኪሩቤል ወልደ ያሬድ',
-          studentEnglish: 'Kirubel Wolde Yared',
-          classCompleted: 'ቅዱስ ያሬድ ክፍል (ከ7-10 ዓመት)',
-          dateGranted: '2026-06-21',
-          serialNumber: 'SMS-CERT-2026-001',
-          blessingTextAmharic: 'በሰንበት ትምህርት ቤቱ የሰማያዊ ዝማሬ እና ቅዱሳት መጻሕፍት ትምህርት በጥሩ ውጤት ያጠናቀቀ'
-        }
-      ];
-      localStorage.setItem('sms_certificates', JSON.stringify(initial));
-      setCertificates(initial);
-    }
+      // Pull previously created mock certificates or generate initial ones
+      const stored = localStorage.getItem('sms_certificates');
+      if (stored) {
+        setCertificates(JSON.parse(stored));
+      } else {
+        const initial: GeneratedCertificate[] = [
+          {
+            id: 'cert-1',
+            studentAmharic: 'ኪሩቤል ወልደ ያሬድ',
+            studentEnglish: 'Kirubel Wolde Yared',
+            classCompleted: 'ቅዱስ ያሬድ ክፍል (ከ7-10 ዓመት)',
+            dateGranted: '2026-06-21',
+            serialNumber: 'SMS-CERT-2026-001',
+            blessingTextAmharic: 'በሰንበት ትምህርት ቤቱ የሰማያዊ ዝማሬ እና ቅዱሳት መጻሕፍት ትምህርት በጥሩ ውጤት ያጠናቀቀ'
+          }
+        ];
+        localStorage.setItem('sms_certificates', JSON.stringify(initial));
+        setCertificates(initial);
+      }
+    };
+
+    loadData();
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, []);
 
   const handleCreateCertificate = (e: React.FormEvent) => {

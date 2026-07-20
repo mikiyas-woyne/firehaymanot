@@ -60,11 +60,17 @@ export default function ChurchEvents({ userRole }: ChurchEventsProps) {
   });
 
   useEffect(() => {
-    setAnnouncements(LocalDB.getAnnouncements());
-    setEvents(LocalDB.getEvents());
-    setStudents(LocalDB.getStudents());
-    setTeachers(LocalDB.getTeachers());
-    setTelegramLogs(LocalDB.getTelegramLogs());
+    const loadData = () => {
+      setAnnouncements(LocalDB.getAnnouncements());
+      setEvents(LocalDB.getEvents());
+      setStudents(LocalDB.getStudents());
+      setTeachers(LocalDB.getTeachers());
+      setTelegramLogs(LocalDB.getTelegramLogs());
+    };
+
+    loadData();
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, []);
 
   const handleCreateAnnouncement = (e: React.FormEvent) => {

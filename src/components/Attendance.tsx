@@ -48,16 +48,26 @@ export default function Attendance({ user }: AttendanceProps) {
   const [studentSearchQuery, setStudentSearchQuery] = useState('');
 
   useEffect(() => {
-    const cls = LocalDB.getClasses();
-    setClasses(cls);
-    setStudents(LocalDB.getStudents());
-    setTeachers(LocalDB.getTeachers());
-    setAttendanceList(LocalDB.getAttendance());
+    const loadData = () => {
+      const cls = LocalDB.getClasses();
+      setClasses(cls);
+      setStudents(LocalDB.getStudents());
+      setTeachers(LocalDB.getTeachers());
+      setAttendanceList(LocalDB.getAttendance());
 
-    if (cls.length > 0) {
-      setSelectedClass(cls[0].id);
-      setSelectedTeacher(cls[0].assignedTeacherId || '');
-    }
+      setSelectedClass((prev) => {
+        if (prev) return prev;
+        if (cls.length > 0) {
+          setSelectedTeacher(cls[0].assignedTeacherId || '');
+          return cls[0].id;
+        }
+        return '';
+      });
+    };
+
+    loadData();
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, []);
 
   // Update taking roster when Class changes
