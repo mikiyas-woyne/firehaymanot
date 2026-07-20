@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { User } from './types';
 import { LocalDB } from './data';
+import { setupRealTimeSyncListeners } from './firebase';
 import Login from './components/Login';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
@@ -33,6 +34,12 @@ export default function App() {
     if (loggedUser) {
       setUser(loggedUser);
     }
+
+    // Set up real-time Firebase sync
+    const unsubscribe = setupRealTimeSyncListeners();
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
   const handleLoginSuccess = (loggedInUser: User) => {

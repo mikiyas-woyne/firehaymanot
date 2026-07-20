@@ -12,6 +12,7 @@ import {
   getDocs, 
   deleteDoc, 
   writeBatch,
+  onSnapshot,
   Firestore
 } from 'firebase/firestore';
 
@@ -188,3 +189,272 @@ export async function pullAllCloudDataToLocal(): Promise<{ success: boolean; dat
     return { success: false, error: error.message || String(error) };
   }
 }
+
+/**
+ * Set up real-time snapshot listeners for all main collections.
+ * If Firebase is configured and active, this will use Firestore.
+ * If Firebase is not configured (default), it automatically uses the full-stack Express
+ * real-time sync center via Server-Sent Events (SSE) to sync all devices out of the box!
+ */
+export function setupRealTimeSyncListeners(onSyncEvent?: (collectionName: string) => void): () => void {
+  // --- FALLBACK TO LOCAL EXPRESS CENTRAL SYNC (ON BY DEFAULT) ---
+  if (!isFirebaseActive()) {
+    console.log('Firebase is not configured. Setting up standard Express real-time sync (On by default)...');
+    
+    let isStopped = false;
+    let eventSource: EventSource | null = null;
+    let reconnectTimeout: any = null;
+
+    const collectionsToSync = [
+      'sms_users', 'sms_students', 'sms_teachers', 'sms_parents', 'sms_classes',
+      'sms_attendance', 'sms_exams', 'sms_results', 'sms_certificates',
+      'sms_events', 'sms_announcements', 'sms_courses', 'sms_logs', 'sms_settings'
+    ];
+
+    // Fetch single collection
+    const fetchAndSaveCollection = async (colName: string) => {
+      try {
+        const res = await fetch(`/api/sync/get?col=${colName}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        
+        const currentLocal = localStorage.getItem(colName);
+        let newLocalStr = '';
+        if (colName === 'sms_settings') {
+          if (!data || (Array.isArray(data) && data.length === 0)) return;
+          const settingsObj = Array.isArray(data) ? data[0] : data;
+          newLocalStr = JSON.stringify(settingsObj);
+        } else {
+          newLocalStr = JSON.stringify(data);
+        }
+
+        if (currentLocal !== newLocalStr) {
+          localStorage.setItem(colName, newLocalStr);
+          window.dispatchEvent(new CustomEvent('sms-db-sync', { detail: { collectionName: colName } }));
+          if (onSyncEvent) onSyncEvent(colName);
+        }
+      } catch (e) {
+        console.warn(`Error fetching synced collection ${colName}:`, e);
+      }
+    };
+
+    // Initialize full sync from server or push local data if server is empty
+    const syncAllOnConnect = async () => {
+      try {
+        const res = await fetch('/api/sync/get-all');
+        if (!res.ok) return;
+        const serverDb = await res.json();
+        
+        const serverHasData = Object.keys(serverDb).some(k => {
+          const val = serverDb[k];
+          return Array.isArray(val) ? val.length > 0 : !!val;
+        });
+
+        if (!serverHasData) {
+          // Server is empty! Let's upload all local tables to seed it
+          console.log('Central sync server is empty. Seeding with local database data...');
+          const localPayload: { [key: string]: any } = {};
+          collectionsToSync.forEach(key => {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+              try {
+                localPayload[key] = JSON.parse(raw);
+              } catch (err) {}
+            }
+          });
+
+          await fetch('/api/sync/initialize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fullData: localPayload })
+          });
+        } else {
+          // Server has data! Overwrite or update our local storage with the server's data
+          console.log('Retrieved central database. Syncing local storage tables...');
+          collectionsToSync.forEach(key => {
+            if (serverDb[key]) {
+              let newLocalStr = '';
+              if (key === 'sms_settings') {
+                const settingsObj = Array.isArray(serverDb[key]) ? serverDb[key][0] : serverDb[key];
+                newLocalStr = JSON.stringify(settingsObj);
+              } else {
+                newLocalStr = JSON.stringify(serverDb[key]);
+              }
+              const currentLocal = localStorage.getItem(key);
+              if (currentLocal !== newLocalStr) {
+                localStorage.setItem(key, newLocalStr);
+                window.dispatchEvent(new CustomEvent('sms-db-sync', { detail: { collectionName: key } }));
+              }
+            }
+          });
+          if (onSyncEvent) onSyncEvent('all');
+        }
+      } catch (e) {
+        console.warn('Error during initial Express sync fetch:', e);
+      }
+    };
+
+    const connectSSE = () => {
+      if (isStopped) return;
+      
+      console.log('Opening connection to real-time sync stream...');
+      eventSource = new EventSource('/api/sync/events');
+
+      eventSource.onopen = () => {
+        console.log('Successfully connected to Express real-time sync stream!');
+        syncAllOnConnect();
+      };
+
+      eventSource.onmessage = (event) => {
+        try {
+          const parsed = JSON.parse(event.data);
+          if (parsed && parsed.colName) {
+            console.log(`Received real-time update event for collection: ${parsed.colName}`);
+            if (parsed.colName === 'all') {
+              syncAllOnConnect();
+            } else {
+              fetchAndSaveCollection(parsed.colName);
+            }
+          }
+        } catch (e) {
+          console.error('Failed parsing real-time sync event data:', e);
+        }
+      };
+
+      eventSource.onerror = (err) => {
+        console.warn('Real-time sync stream disconnected. Reconnecting in 5 seconds...', err);
+        if (eventSource) {
+          eventSource.close();
+          eventSource = null;
+        }
+        if (!isStopped) {
+          clearTimeout(reconnectTimeout);
+          reconnectTimeout = setTimeout(connectSSE, 5000);
+        }
+      };
+    };
+
+    connectSSE();
+
+    return () => {
+      isStopped = true;
+      clearTimeout(reconnectTimeout);
+      if (eventSource) {
+        eventSource.close();
+      }
+      console.log('Unsubscribed from standard Express real-time sync.');
+    };
+  }
+
+  // --- FIREBASE ACTIVE PATH (IF CONFIGURED) ---
+  const collectionsToSync = [
+    { name: 'sms_users', localKey: 'sms_users' },
+    { name: 'sms_students', localKey: 'sms_students' },
+    { name: 'sms_teachers', localKey: 'sms_teachers' },
+    { name: 'sms_parents', localKey: 'sms_parents' },
+    { name: 'sms_classes', localKey: 'sms_classes' },
+    { name: 'sms_attendance', localKey: 'sms_attendance' },
+    { name: 'sms_exams', localKey: 'sms_exams' },
+    { name: 'sms_results', localKey: 'sms_results' },
+    { name: 'sms_certificates', localKey: 'sms_certificates' },
+    { name: 'sms_events', localKey: 'sms_events' },
+    { name: 'sms_announcements', localKey: 'sms_announcements' },
+    { name: 'sms_courses', localKey: 'sms_courses' },
+    { name: 'sms_logs', localKey: 'sms_logs' }
+  ];
+
+  const unsubscribes: (() => void)[] = [];
+
+  collectionsToSync.forEach(({ name, localKey }) => {
+    try {
+      const q = collection(db as Firestore, name);
+      const unsub = onSnapshot(q, (snapshot) => {
+        const items: any[] = [];
+        snapshot.forEach((docSnap) => {
+          items.push(docSnap.data());
+        });
+
+        // Safe JSON string comparison to avoid triggering redundant re-renders
+        const currentLocal = localStorage.getItem(localKey);
+        const newLocalStr = JSON.stringify(items);
+        if (currentLocal !== newLocalStr) {
+          localStorage.setItem(localKey, newLocalStr);
+          // Dispatch custom browser window event to trigger re-renders in listening components
+          window.dispatchEvent(new CustomEvent('sms-db-sync', { detail: { collectionName: name } }));
+          if (onSyncEvent) onSyncEvent(name);
+        }
+      }, (error) => {
+        console.error(`Error in real-time snapshot listener for ${name}:`, error);
+      });
+      unsubscribes.push(unsub);
+    } catch (e) {
+      console.error(`Failed to register snapshot for ${name}:`, e);
+    }
+  });
+
+  // Settings single document real-time sync
+  try {
+    const settingsDocRef = doc(db as Firestore, 'sms_settings', 'app_config');
+    const unsubSettings = onSnapshot(settingsDocRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const settingsData = docSnap.data();
+        const currentLocal = localStorage.getItem('sms_settings');
+        const newLocalStr = JSON.stringify(settingsData);
+        if (currentLocal !== newLocalStr) {
+          localStorage.setItem('sms_settings', newLocalStr);
+          window.dispatchEvent(new CustomEvent('sms-db-sync', { detail: { collectionName: 'sms_settings' } }));
+          if (onSyncEvent) onSyncEvent('sms_settings');
+        }
+      }
+    }, (error) => {
+      console.error('Error in real-time snapshot for sms_settings:', error);
+    });
+    unsubscribes.push(unsubSettings);
+  } catch (e) {
+    console.error('Failed to register settings snapshot:', e);
+  }
+
+  console.log('Firebase real-time sync listeners are active on all collections.');
+
+  return () => {
+    console.log('Unsubscribing from all Firebase real-time sync listeners.');
+    unsubscribes.forEach((unsub) => unsub());
+  };
+}
+
+/**
+ * Automatically syncs local changes to central Firestore (if configured)
+ * and our Express database server (active by default).
+ */
+export async function syncSingleCollection(colName: string, data: any): Promise<void> {
+  // 1. If Firebase is active, sync to Firestore
+  if (isFirebaseActive() && db) {
+    try {
+      if (Array.isArray(data)) {
+        data.forEach(item => {
+          if (item && item.id) {
+            syncDocToCloud(colName, String(item.id), item);
+          }
+        });
+      } else if (data) {
+        // Object, like settings
+        syncDocToCloud(colName, 'app_config', data);
+      }
+    } catch (e) {
+      console.error('Firebase array sync error:', e);
+    }
+  }
+
+  // 2. We always push to our built-in Express server-side database (active by default!)
+  try {
+    const sanitizedData = JSON.parse(JSON.stringify(data));
+    await fetch('/api/sync/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ colName, data: sanitizedData })
+    });
+  } catch (e) {
+    console.warn('Failed to sync changes to Express backend:', e);
+  }
+}
+

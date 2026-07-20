@@ -114,11 +114,16 @@ export default function Students({ user }: StudentsProps) {
   const [transferClass, setTransferClass] = useState('');
   const [transferReason, setTransferReason] = useState('');
 
-  // Loaded at startup
+  // Loaded at startup & real-time sync updates
   useEffect(() => {
-    setStudents(LocalDB.getStudents());
-    setClasses(LocalDB.getClasses());
-    setTeachers(LocalDB.getTeachers());
+    const loadData = () => {
+      setStudents(LocalDB.getStudents());
+      setClasses(LocalDB.getClasses());
+      setTeachers(LocalDB.getTeachers());
+    };
+    loadData();
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, []);
 
   // Soft-delete (Archive) or delete permanently

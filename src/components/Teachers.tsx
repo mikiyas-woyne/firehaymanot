@@ -63,8 +63,13 @@ export default function Teachers({ userRole }: TeachersProps) {
   });
 
   useEffect(() => {
-    setTeachers(LocalDB.getTeachers());
-    setClasses(LocalDB.getClasses());
+    const loadData = () => {
+      setTeachers(LocalDB.getTeachers());
+      setClasses(LocalDB.getClasses());
+    };
+    loadData();
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, []);
 
   const handleArchiveTeacher = (id: string) => {

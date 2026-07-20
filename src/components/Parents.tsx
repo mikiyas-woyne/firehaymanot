@@ -53,9 +53,14 @@ export default function Parents({ userRole }: ParentsProps) {
   });
 
   useEffect(() => {
-    setParents(LocalDB.getParents());
-    setStudents(LocalDB.getStudents());
-    setClasses(LocalDB.getClasses());
+    const loadData = () => {
+      setParents(LocalDB.getParents());
+      setStudents(LocalDB.getStudents());
+      setClasses(LocalDB.getClasses());
+    };
+    loadData();
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, []);
 
   const handleFormSubmit = (e: React.FormEvent) => {

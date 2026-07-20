@@ -136,9 +136,14 @@ export default function Classes({ userRole }: ClassesProps) {
   });
 
   useEffect(() => {
-    setClasses(LocalDB.getClasses());
-    setStudents(LocalDB.getStudents());
-    setTeachers(LocalDB.getTeachers());
+    const loadData = () => {
+      setClasses(LocalDB.getClasses());
+      setStudents(LocalDB.getStudents());
+      setTeachers(LocalDB.getTeachers());
+    };
+    loadData();
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, []);
 
   const handleFormSubmit = (e: React.FormEvent) => {

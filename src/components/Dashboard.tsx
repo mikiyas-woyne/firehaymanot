@@ -59,19 +59,25 @@ export default function Dashboard({ user, onNavigate }: DashboardProps) {
   ];
 
   useEffect(() => {
-    // Load fresh data
-    setStudents(LocalDB.getStudents());
-    setTeachers(LocalDB.getTeachers());
-    setClasses(LocalDB.getClasses());
-    setEvents(LocalDB.getEvents());
-    setAnnouncements(LocalDB.getAnnouncements());
-    setExams(LocalDB.getExams());
-    setExamResults(LocalDB.getResults());
-    setLogs(LocalDB.getLogs().slice(0, 5));
-
+    const loadData = () => {
+      setStudents(LocalDB.getStudents());
+      setTeachers(LocalDB.getTeachers());
+      setClasses(LocalDB.getClasses());
+      setEvents(LocalDB.getEvents());
+      setAnnouncements(LocalDB.getAnnouncements());
+      setExams(LocalDB.getExams());
+      setExamResults(LocalDB.getResults());
+      setLogs(LocalDB.getLogs().slice(0, 5));
+    };
+    
+    loadData();
+    
     // Choose random verse on load
     const rand = Math.floor(Math.random() * verses.length);
     setBibleVerse(verses[rand]);
+
+    window.addEventListener('sms-db-sync', loadData);
+    return () => window.removeEventListener('sms-db-sync', loadData);
   }, []);
 
   const getGregorianDateString = () => {

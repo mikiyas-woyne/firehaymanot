@@ -23,7 +23,7 @@ import {
   ExamType,
   Course
 } from './types';
-import { isFirebaseActive, syncDocToCloud } from './firebase';
+import { isFirebaseActive, syncDocToCloud, syncSingleCollection } from './firebase';
 
 
 // Migration to clear old local storage mock data on first load
@@ -166,19 +166,11 @@ function setStored<T>(key: string, value: T): void {
 // Memory database object to access everything reactively
 export class LocalDB {
   static syncArrayToCloud(colName: string, items: any[]) {
-    if (isFirebaseActive() && Array.isArray(items)) {
-      items.forEach(item => {
-        if (item && item.id) {
-          syncDocToCloud(colName, String(item.id), item);
-        }
-      });
-    }
+    syncSingleCollection(colName, items);
   }
 
   static syncSettingsToCloud(settings: AppSettings) {
-    if (isFirebaseActive() && settings) {
-      syncDocToCloud('sms_settings', 'app_config', settings);
-    }
+    syncSingleCollection('sms_settings', settings);
   }
 
   static getUsers(): User[] {
