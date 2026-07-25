@@ -383,60 +383,130 @@ export function setupRealTimeSyncListeners(onSyncEvent?: (collectionName: string
     { name: 'sms_logs', localKey: 'sms_logs' }
   ];
 
+  let isStopped = false;
   const unsubscribes: (() => void)[] = [];
 
-  collectionsToSync.forEach(({ name, localKey }) => {
-    try {
-      const q = collection(db as Firestore, name);
-      const unsub = onSnapshot(q, (snapshot) => {
-        const items: any[] = [];
-        snapshot.forEach((docSnap) => {
-          items.push(docSnap.data());
-        });
+  const registerSnapshots = () => {
+    if (isStopped) return;
+    collectionsToSync.forEach(({ name, localKey }) => {
+      try {
+        const q = collection(db as Firestore, name);
+        const unsub = onSnapshot(q, (snapshot) => {
+          const items: any[] = [];
+          snapshot.forEach((docSnap) => {
+            items.push(docSnap.data());
+          });
 
-        // Safe JSON string comparison to avoid triggering redundant re-renders
-        const currentLocal = localStorage.getItem(localKey);
-        const newLocalStr = JSON.stringify(items);
-        if (currentLocal !== newLocalStr) {
-          localStorage.setItem(localKey, newLocalStr);
-          // Dispatch custom browser window event to trigger re-renders in listening components
-          window.dispatchEvent(new CustomEvent('sms-db-sync', { detail: { collectionName: name } }));
-          if (onSyncEvent) onSyncEvent(name);
+          // Safe JSON string comparison to avoid triggering redundant re-renders
+          const currentLocal = localStorage.getItem(localKey);
+          const newLocalStr = JSON.stringify(items);
+          if (currentLocal !== newLocalStr) {
+            localStorage.setItem(localKey, newLocalStr);
+            // Dispatch custom browser window event to trigger re-renders in listening components
+            window.dispatchEvent(new CustomEvent('sms-db-sync', { detail: { collectionName: name } }));
+            if (onSyncEvent) onSyncEvent(name);
+          }
+        }, (error) => {
+          console.error(`Error in real-time snapshot listener for ${name}:`, error);
+        });
+        unsubscribes.push(unsub);
+      } catch (e) {
+        console.error(`Failed to register snapshot for ${name}:`, e);
+      }
+    });
+
+    // Settings single document real-time sync
+    try {
+      const settingsDocRef = doc(db as Firestore, 'sms_settings', 'app_config');
+      const unsubSettings = onSnapshot(settingsDocRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const settingsData = docSnap.data();
+          const currentLocal = localStorage.getItem('sms_settings');
+          const newLocalStr = JSON.stringify(settingsData);
+          if (currentLocal !== newLocalStr) {
+            localStorage.setItem('sms_settings', newLocalStr);
+            window.dispatchEvent(new CustomEvent('sms-db-sync', { detail: { collectionName: 'sms_settings' } }));
+            if (onSyncEvent) onSyncEvent('sms_settings');
+          }
         }
       }, (error) => {
-        console.error(`Error in real-time snapshot listener for ${name}:`, error);
+        console.error('Error in real-time snapshot for sms_settings:', error);
       });
-      unsubscribes.push(unsub);
+      unsubscribes.push(unsubSettings);
     } catch (e) {
-      console.error(`Failed to register snapshot for ${name}:`, e);
+      console.error('Failed to register settings snapshot:', e);
+    }
+
+    console.log('Firebase real-time sync listeners are active on all collections.');
+  };
+
+  // Perform safe initial sync: Seeding or Mirroring
+  getDocs(collection(db as Firestore, 'sms_users')).then(async (userSnapshot) => {
+    if (isStopped) return;
+    if (userSnapshot.empty) {
+      console.log('Central Firestore database is empty. Seeding Firestore with current local data...');
+      
+      const collectionsToSeed = [
+        'sms_users', 'sms_students', 'sms_teachers', 'sms_parents', 'sms_classes',
+        'sms_attendance', 'sms_exams', 'sms_results', 'sms_certificates',
+        'sms_events', 'sms_announcements', 'sms_courses', 'sms_logs'
+      ];
+      
+      const seedPayload: { [key: string]: any[] } = {};
+      collectionsToSeed.forEach(key => {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          try {
+            seedPayload[key] = JSON.parse(raw);
+          } catch (err) {}
+        }
+      });
+      
+      // Seed settings
+      const settingsRaw = localStorage.getItem('sms_settings');
+      if (settingsRaw) {
+        try {
+          const settingsObj = JSON.parse(settingsRaw);
+          await setDoc(doc(db as Firestore, 'sms_settings', 'app_config'), settingsObj);
+        } catch (e) {
+          console.warn('Failed to seed settings to Firestore:', e);
+        }
+      }
+      
+      await pushAllLocalDataToCloud(seedPayload);
+      console.log('Firestore database seeding completed successfully!');
+    } else {
+      console.log('Central Firestore database already has data. Pulling initial cloud data to local...');
+      const pullResult = await pullAllCloudDataToLocal();
+      if (pullResult.success && pullResult.data && !isStopped) {
+        Object.entries(pullResult.data).forEach(([key, items]) => {
+          let newLocalStr = '';
+          if (key === 'sms_settings') {
+            const settingsObj = Array.isArray(items) ? items[0] : items;
+            newLocalStr = JSON.stringify(settingsObj || {});
+          } else {
+            newLocalStr = JSON.stringify(items || []);
+          }
+          localStorage.setItem(key, newLocalStr);
+          window.dispatchEvent(new CustomEvent('sms-db-sync', { detail: { collectionName: key } }));
+        });
+        if (onSyncEvent) onSyncEvent('all');
+      }
+    }
+    
+    // Start real-time updates after initial checks are finished
+    if (!isStopped) {
+      registerSnapshots();
+    }
+  }).catch((err) => {
+    console.error('Error during Firestore initial seeding check:', err);
+    if (!isStopped) {
+      registerSnapshots();
     }
   });
 
-  // Settings single document real-time sync
-  try {
-    const settingsDocRef = doc(db as Firestore, 'sms_settings', 'app_config');
-    const unsubSettings = onSnapshot(settingsDocRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const settingsData = docSnap.data();
-        const currentLocal = localStorage.getItem('sms_settings');
-        const newLocalStr = JSON.stringify(settingsData);
-        if (currentLocal !== newLocalStr) {
-          localStorage.setItem('sms_settings', newLocalStr);
-          window.dispatchEvent(new CustomEvent('sms-db-sync', { detail: { collectionName: 'sms_settings' } }));
-          if (onSyncEvent) onSyncEvent('sms_settings');
-        }
-      }
-    }, (error) => {
-      console.error('Error in real-time snapshot for sms_settings:', error);
-    });
-    unsubscribes.push(unsubSettings);
-  } catch (e) {
-    console.error('Failed to register settings snapshot:', e);
-  }
-
-  console.log('Firebase real-time sync listeners are active on all collections.');
-
   return () => {
+    isStopped = true;
     console.log('Unsubscribing from all Firebase real-time sync listeners.');
     unsubscribes.forEach((unsub) => unsub());
   };

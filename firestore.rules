@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Allow read, write for all Sunday school collections to ensure seamless device-to-device sync
+    match /sms_users/{document} {
+      allow read, write: if true;
+    }
+    match /sms_students/{document} {
+      allow read, write: if true;
+    }
+    match /sms_teachers/{document} {
+      allow read, write: if true;
+    }
+    match /sms_parents/{document} {
+      allow read, write: if true;
+    }
+    match /sms_classes/{document} {
+      allow read, write: if true;
+    }
+    match /sms_attendance/{document} {
+      allow read, write: if true;
+    }
+    match /sms_exams/{document} {
+      allow read, write: if true;
+    }
+    match /sms_results/{document} {
+      allow read, write: if true;
+    }
+    match /sms_certificates/{document} {
+      allow read, write: if true;
+    }
+    match /sms_events/{document} {
+      allow read, write: if true;
+    }
+    match /sms_announcements/{document} {
+      allow read, write: if true;
+    }
+    match /sms_courses/{document} {
+      allow read, write: if true;
+    }
+    match /sms_logs/{document} {
+      allow read, write: if true;
+    }
+    match /sms_settings/{document} {
+      allow read, write: if true;
+    }
+  }
+}
