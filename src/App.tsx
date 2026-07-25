@@ -38,10 +38,95 @@ export default function App() {
       setUser(loggedUser);
     }
 
+    // Listener to update logged-in user state if their user document changes in the background
+    const handleDbSync = (e: Event) => {
+      const customEvent = e as CustomEvent;
+      const colName = customEvent.detail?.collectionName;
+      const currentUser = LocalDB.getLoggedInUser();
+      if (!currentUser) return;
+
+      if (colName === 'sms_users' || colName === 'all') {
+        const freshUsers = LocalDB.getUsers();
+        const updatedUser = freshUsers.find(u => u.id === currentUser.id);
+        if (updatedUser && JSON.stringify(updatedUser) !== JSON.stringify(currentUser)) {
+          LocalDB.saveLoggedInUser(updatedUser);
+          setUser(updatedUser);
+        }
+      }
+      
+      if (colName === 'sms_students' || colName === 'all') {
+        const freshStudents = LocalDB.getStudents();
+        const studentMatch = freshStudents.find(s => s.id === currentUser.id);
+        if (studentMatch) {
+          const updatedUser: User = {
+            ...currentUser,
+            username: studentMatch.username || currentUser.username,
+            email: studentMatch.guardianEmail || '',
+            fullNameAmharic: studentMatch.fullNameAmharic,
+            fullNameEnglish: studentMatch.fullNameEnglish,
+            phoneNumber: studentMatch.guardianPhone,
+            churchName: studentMatch.churchName,
+            baptismalName: studentMatch.baptismalName,
+            profilePicture: studentMatch.photo,
+            status: studentMatch.status
+          };
+          if (JSON.stringify(updatedUser) !== JSON.stringify(currentUser)) {
+            LocalDB.saveLoggedInUser(updatedUser);
+            setUser(updatedUser);
+          }
+        }
+      }
+
+      if (colName === 'sms_teachers' || colName === 'all') {
+        const freshTeachers = LocalDB.getTeachers();
+        const teacherMatch = freshTeachers.find(t => t.id === currentUser.id);
+        if (teacherMatch) {
+          const updatedUser: User = {
+            ...currentUser,
+            username: teacherMatch.username || currentUser.username,
+            email: teacherMatch.email,
+            fullNameAmharic: teacherMatch.fullNameAmharic,
+            fullNameEnglish: teacherMatch.fullNameEnglish,
+            phoneNumber: teacherMatch.phoneNumber,
+            churchName: teacherMatch.churchName,
+            baptismalName: teacherMatch.baptismalName,
+            profilePicture: teacherMatch.photo,
+            status: teacherMatch.status
+          };
+          if (JSON.stringify(updatedUser) !== JSON.stringify(currentUser)) {
+            LocalDB.saveLoggedInUser(updatedUser);
+            setUser(updatedUser);
+          }
+        }
+      }
+
+      if (colName === 'sms_parents' || colName === 'all') {
+        const freshParents = LocalDB.getParents();
+        const parentMatch = freshParents.find(p => p.id === currentUser.id);
+        if (parentMatch) {
+          const updatedUser: User = {
+            ...currentUser,
+            username: parentMatch.username || currentUser.username,
+            email: parentMatch.email || '',
+            fullNameAmharic: parentMatch.fullNameAmharic,
+            fullNameEnglish: parentMatch.fullNameEnglish,
+            phoneNumber: parentMatch.phoneNumber,
+            status: parentMatch.status
+          };
+          if (JSON.stringify(updatedUser) !== JSON.stringify(currentUser)) {
+            LocalDB.saveLoggedInUser(updatedUser);
+            setUser(updatedUser);
+          }
+        }
+      }
+    };
+    window.addEventListener('sms-db-sync', handleDbSync);
+
     // Set up real-time Firebase sync
     const unsubscribe = setupRealTimeSyncListeners();
     return () => {
       unsubscribe();
+      window.removeEventListener('sms-db-sync', handleDbSync);
     };
   }, []);
 

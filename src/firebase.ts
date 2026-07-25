@@ -521,14 +521,31 @@ export async function syncSingleCollection(colName: string, data: any): Promise<
   if (isFirebaseActive() && db) {
     try {
       if (Array.isArray(data)) {
-        data.forEach(item => {
-          if (item && item.id) {
-            syncDocToCloud(colName, String(item.id), item);
-          }
+        // Find existing documents in Firestore to identify which ones to delete (e.g. deleted items)
+        const querySnapshot = await getDocs(collection(db, colName));
+        const currentCloudIds = new Set<string>();
+        querySnapshot.forEach((docSnap) => {
+          currentCloudIds.add(docSnap.id);
         });
+
+        const newIds = new Set(data.filter(item => item && item.id).map(item => String(item.id)));
+
+        // Delete items from cloud that are no longer in local data
+        for (const cloudId of currentCloudIds) {
+          if (!newIds.has(cloudId)) {
+            await deleteDocFromCloud(colName, cloudId);
+          }
+        }
+
+        // Add or update current items
+        for (const item of data) {
+          if (item && item.id) {
+            await syncDocToCloud(colName, String(item.id), item);
+          }
+        }
       } else if (data) {
         // Object, like settings
-        syncDocToCloud(colName, 'app_config', data);
+        await syncDocToCloud(colName, 'app_config', data);
       }
     } catch (e) {
       console.error('Firebase array sync error:', e);
