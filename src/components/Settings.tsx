@@ -80,6 +80,12 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncLogs, setSyncLogs] = useState<string[]>([]);
+  const [supabaseStatus, setSupabaseStatus] = useState<{
+    supabaseActive: boolean;
+    supabaseConnected: boolean;
+    supabaseUrl: string | null;
+    error: string | null;
+  } | null>(null);
 
 
   // Load database
@@ -109,6 +115,22 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
     window.addEventListener('sms-db-sync', loadData);
     return () => window.removeEventListener('sms-db-sync', loadData);
   }, [activeTab, user]);
+
+  // Load Supabase status on mount and when activeTab changes
+  useEffect(() => {
+    const fetchSupabaseStatus = async () => {
+      try {
+        const res = await fetch('/api/sync/status');
+        if (res.ok) {
+          const status = await res.json();
+          setSupabaseStatus(status);
+        }
+      } catch (e) {
+        console.error('Failed to fetch Supabase status:', e);
+      }
+    };
+    fetchSupabaseStatus();
+  }, [activeTab]);
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1054,7 +1076,7 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
           }`}
         >
           <Cloud className="w-4 h-4 text-sky-500 animate-pulse" />
-          የፋየርቤዝ ማዕከል (Firebase Center)
+          የደመና ማዕከል (Cloud Sync)
         </button>
       </div>
 
@@ -1778,41 +1800,103 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
         </div>
       )}
 
-      {/* SUB-SECTION: FIREBASE CENTRAL SYNCHRONIZATION CENTER */}
+      {/* SUB-SECTION: CENTRAL CLOUD SYNCHRONIZATION CENTER */}
       {activeTab === 'firebase' && (
         <div className="bg-white rounded-3xl p-6 border border-slate-150 shadow-sm space-y-6">
           <div className="border-b border-slate-100 pb-3">
             <h2 className="text-sm font-extrabold text-blue-950 flex items-center gap-2">
               <Cloud className="w-5 h-5 text-sky-500 animate-pulse" />
-              የፋየርቤዝ ማዕከላዊ የውሂብ ማመሳሰያ (Firebase Cloud Sync Center)
+              የደመና ማዕከላዊ የውሂብ ማመሳሰያ (Central Cloud Database Sync Center)
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              ይህ ማውጫ የሰንበት ትምህርት ቤቱን መረጃዎች በሙሉ ደመና ላይ (Cloud Firestore) ላይ በማስቀመጥ በየተጠቃሚዎች መካከል ቀጥታ ማመሳሰልን ይፈጥራል።
+              ይህ ማውጫ የሰንበት ትምህርት ቤቱን መረጃዎች በሙሉ በደመና ዳታቤዝ (Firebase Firestore ወይም Supabase) ላይ በማስቀመጥ በየተጠቃሚዎች እና በመሳሪያዎች መካከል ቀጥታ ማመሳሰልን ይፈጥራል።
             </p>
           </div>
 
-          {/* Connection Status Card */}
+          {/* Supabase Connection Status Card */}
           <div className="p-5 rounded-2xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all duration-300 bg-slate-50 border-slate-200">
             <div className="space-y-1.5 max-w-xl text-xs">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-black text-slate-700">የግንኙነት ሁኔታ፦</span>
-                {isFirebaseActive() ? (
+                <span className="text-xs font-black text-slate-700">የሱፓቤዝ (Supabase SQL) የግንኙነት ሁኔታ፦</span>
+                {supabaseStatus?.supabaseConnected ? (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping" />
-                    ከደመና ጋር ተገናኝቷል (Connected to Firestore)
+                    ከሱፓቤዝ ጋር በትክክል ተገናኝቷል (Connected to Supabase)
+                  </span>
+                ) : supabaseStatus?.supabaseActive ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200">
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    ምልክት ተገኝቷል ግን ሰንጠረዥ የለም (Table Missing / SQL Error)
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">
                     <span className="w-2 h-2 rounded-full bg-slate-400" />
-                    በአካባቢው ብቻ (Local Storage Fallback)
+                    አልተዋቀረም (Filesystem Fallback Active)
+                  </span>
+                )}
+              </div>
+              <p className="text-slate-600 leading-relaxed text-[11px]">
+                {supabaseStatus?.supabaseConnected ? (
+                  `የሱፓቤዝ ግንኙነቱ በተሳካ ሁኔታ እየሰራ ነው። በአሁኑ ሰዓት በሲስተሙ ውስጥ የሚያደርጓቸው ማናቸውም ለውጦች በሙሉ ወደ ሱፓቤዝ ማእከላዊ የውሂብ ሰንጠረዥ በራስ-ሰር ይላካሉ። የሱፓቤዝ URL፦ ${supabaseStatus.supabaseUrl}`
+                ) : supabaseStatus?.supabaseActive ? (
+                  `የሱፓቤዝ ግንኙነት ተመስርቷል ነገር ግን 'sms_collections' የተባለው ሰንጠረዥ (Table) በሱፓቤዝ ዳታቤዝዎ ውስጥ አልተገኘም። እባክዎን በሱፓቤዝ Dashboard SQL Editor ውስጥ ሰንጠረዡን ይፍጠሩ። ስህተት፦ ${supabaseStatus.error}`
+                ) : (
+                  'በአሁኑ ሰዓት ሱፓቤዝ አልነቃም። መረጃዎችዎ በሙሉ በአሳሽዎ (Local Storage) እና በሰርቨሩ የፋይል ማከማቻ (sms_db.json) ላይ ይቀመጣሉ። ሱፓቤዝን ለማንቃት በፕሮጀክቱ .env ፋይል ውስጥ SUPABASE_URL እና SUPABASE_ANON_KEY ይሙሉ።'
+                )}
+              </p>
+            </div>
+            <div className="shrink-0">
+              {supabaseStatus?.supabaseConnected ? (
+                <div className="p-2 bg-emerald-100 rounded-2xl border border-emerald-200">
+                  <Database className="w-8 h-8 text-emerald-600 animate-pulse" />
+                </div>
+              ) : (
+                <div className="p-2 bg-slate-200 rounded-2xl border border-slate-300">
+                  <CloudOff className="w-8 h-8 text-slate-500" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Supabase SQL DDL Instructions */}
+          {(!supabaseStatus?.supabaseConnected && supabaseStatus?.supabaseActive) && (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs space-y-2">
+              <span className="font-extrabold text-amber-800 block">የሱፓቤዝ ሰንጠረዥ መፍጠሪያ ኮድ (Supabase Table Setup DDL)፦</span>
+              <p className="text-[11px] text-amber-700 leading-relaxed">
+                በሱፓቤዝ Dashboard ውስጥ ወደ <strong>SQL Editor</strong> በመሄድ የሚከተለውን የ SQL ኮድ ኮፒ አድርገው ያሂዱ (Run ያድርጉ)፦
+              </p>
+              <pre className="bg-slate-950 text-amber-300 font-mono p-3 rounded-xl text-[10px] select-all overflow-x-auto whitespace-pre leading-relaxed border border-slate-800">
+{`CREATE TABLE sms_collections (
+  key TEXT PRIMARY KEY,
+  data JSONB DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now())
+);`}
+              </pre>
+            </div>
+          )}
+
+          {/* Firebase Connection Status Card */}
+          <div className="p-5 rounded-2xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all duration-300 bg-slate-50 border-slate-200">
+            <div className="space-y-1.5 max-w-xl text-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black text-slate-700">የፋየርቤዝ (Firebase) የግንኙነት ሁኔታ፦</span>
+                {isFirebaseActive() ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping" />
+                    ከፋየርቤዝ ጋር ተገናኝቷል (Connected to Firestore)
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">
+                    <span className="w-2 h-2 rounded-full bg-slate-400" />
+                    አልተዋቀረም (Firebase Config Not Supplied)
                   </span>
                 )}
               </div>
               <p className="text-slate-600 leading-relaxed text-[11px]">
                 {isFirebaseActive() ? (
-                  `ማዕከላዊ ግንኙነቱ እየሰራ ነው። በአሁኑ ሰዓት በሲስተሙ ውስጥ የሚያደርጓቸው ማናቸውም ለውጦች (የተማሪዎች ምዝገባ፣ መገኘት፣ ፈተና፣ ዝግጅት) በሙሉ በራስ-ሰር ደመናው (Cloud) ላይ ይቀመጣሉ። የፕሮጀክት መለያ (Project ID)፦ ${getFirebaseProjectId()}`
+                  `ማዕከላዊ የፋየርቤዝ ግንኙነቱ እየሰራ ነው። በአሁኑ ሰዓት በሲስተሙ ውስጥ የሚያደርጓቸው ማናቸውም ለውጦች (የተማሪዎች ምዝገባ፣ መገኘት፣ ፈተና፣ ዝግጅት) በሙሉ በራስ-ሰር ደመናው (Cloud) ላይ ይቀመጣሉ። የፕሮጀክት መለያ (Project ID)፦ ${getFirebaseProjectId()}`
                 ) : (
-                  'በአሁኑ ሰዓት ማዕከላዊ የውሂብ ማመሳሰያው አልነቃም። መረጃዎችዎ በሙሉ በአሳሽዎ (Local Storage) ላይ በደህና ተቀምጠዋል። የግል ማዕከላዊ የፋየርቤዝ ዳታቤዝ ለማገናኘት በፕሮጀክቱ .env ፋይል ውስጥ ያሉትን የፋየርቤዝ ቁልፎች (VITE_FIREBASE_API_KEY፣ VITE_FIREBASE_PROJECT_ID ወዘተ) ይሙሉ።'
+                  'በአሁኑ ሰዓት ማዕከላዊ የፋየርቤዝ ውሂብ ማመሳሰያው አልነቃም። መረጃዎችዎ በሙሉ በአሳሽዎ (Local Storage) ላይ በደህና ተቀምጠዋል። የግል ማዕከላዊ የፋየርቤዝ ዳታቤዝ ለማገናኘት በፕሮጀክቱ .env ፋይል ውስጥ ያሉትን የፋየርቤዝ ቁልፎች (VITE_FIREBASE_API_KEY፣ VITE_FIREBASE_PROJECT_ID ወዘተ) ይሙሉ።'
                 )}
               </p>
             </div>
@@ -1828,6 +1912,7 @@ export default function Settings({ user, activeTab, setActiveTab, onUserUpdate }
               )}
             </div>
           </div>
+
 
           {/* Sync Operations */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">

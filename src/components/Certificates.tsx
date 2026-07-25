@@ -50,10 +50,10 @@ export default function Certificates({ userRole }: CertificatesProps) {
       setStudents(LocalDB.getStudents());
       setClasses(LocalDB.getClasses());
 
-      // Pull previously created mock certificates or generate initial ones
-      const stored = localStorage.getItem('sms_certificates');
-      if (stored) {
-        setCertificates(JSON.parse(stored));
+      // Pull previously created mock certificates or generate initial ones using LocalDB interface
+      const stored = LocalDB.getCertificates();
+      if (stored && stored.length > 0) {
+        setCertificates(stored as any);
       } else {
         const initial: GeneratedCertificate[] = [
           {
@@ -66,7 +66,7 @@ export default function Certificates({ userRole }: CertificatesProps) {
             blessingTextAmharic: 'በሰንበት ትምህርት ቤቱ የሰማያዊ ዝማሬ እና ቅዱሳት መጻሕፍት ትምህርት በጥሩ ውጤት ያጠናቀቀ'
           }
         ];
-        localStorage.setItem('sms_certificates', JSON.stringify(initial));
+        LocalDB.saveCertificates(initial as any);
         setCertificates(initial);
       }
     };
@@ -100,7 +100,7 @@ export default function Certificates({ userRole }: CertificatesProps) {
     };
 
     const updated = [newCert, ...certificates];
-    localStorage.setItem('sms_certificates', JSON.stringify(updated));
+    LocalDB.saveCertificates(updated as any);
     setCertificates(updated);
     LocalDB.addLog('u-1', 'admin', 'አስተዳዳሪ', 'የምስክር ወረቀት አዘጋጀ ለተማሪ', student.fullNameAmharic);
 
@@ -111,7 +111,7 @@ export default function Certificates({ userRole }: CertificatesProps) {
   const handleDeleteCert = (id: string) => {
     if (window.confirm('ይህንን የምስክር ወረቀት መሰረዝ ይፈልጋሉ?')) {
       const updated = certificates.filter((c) => c.id !== id);
-      localStorage.setItem('sms_certificates', JSON.stringify(updated));
+      LocalDB.saveCertificates(updated as any);
       setCertificates(updated);
       alert('የምስክር ወረቀቱ ተሰርዟል!');
     }

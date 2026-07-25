@@ -29,6 +29,9 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
+    // Ensure all local tables are populated with seed structures first
+    LocalDB.initializeDatabase();
+
     // Check if user is already logged in
     const loggedUser = LocalDB.getLoggedInUser();
     if (loggedUser) {

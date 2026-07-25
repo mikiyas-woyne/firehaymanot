@@ -148,7 +148,11 @@ function getStored<T>(key: string, defaultValue: T): T {
   if (typeof window === 'undefined') return defaultValue;
   try {
     const val = localStorage.getItem(key);
-    return val ? JSON.parse(val) : defaultValue;
+    if (val === null) {
+      localStorage.setItem(key, JSON.stringify(defaultValue));
+      return defaultValue;
+    }
+    return JSON.parse(val);
   } catch (e) {
     return defaultValue;
   }
@@ -165,6 +169,32 @@ function setStored<T>(key: string, value: T): void {
 
 // Memory database object to access everything reactively
 export class LocalDB {
+  static initializeDatabase() {
+    if (typeof window === 'undefined') return;
+    const collections = [
+      { key: STORE_KEYS.USERS, val: seedUsers },
+      { key: STORE_KEYS.STUDENTS, val: seedStudents },
+      { key: STORE_KEYS.TEACHERS, val: seedTeachers },
+      { key: STORE_KEYS.PARENTS, val: seedParents },
+      { key: STORE_KEYS.CLASSES, val: seedClasses },
+      { key: STORE_KEYS.ATTENDANCE, val: seedAttendance },
+      { key: STORE_KEYS.EXAMS, val: seedExams },
+      { key: STORE_KEYS.RESULTS, val: seedExamResults },
+      { key: STORE_KEYS.CERTIFICATES, val: seedCertificates },
+      { key: STORE_KEYS.EVENTS, val: seedChurchEvents },
+      { key: STORE_KEYS.ANNOUNCEMENTS, val: seedAnnouncements },
+      { key: STORE_KEYS.LOGS, val: seedAuditLogs },
+      { key: STORE_KEYS.SETTINGS, val: defaultSettings },
+      { key: STORE_KEYS.COURSES, val: seedCourses }
+    ];
+
+    collections.forEach(({ key, val }) => {
+      if (localStorage.getItem(key) === null) {
+        localStorage.setItem(key, JSON.stringify(val));
+      }
+    });
+  }
+
   static syncArrayToCloud(colName: string, items: any[]) {
     syncSingleCollection(colName, items);
   }

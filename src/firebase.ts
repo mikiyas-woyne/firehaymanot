@@ -211,7 +211,7 @@ export function setupRealTimeSyncListeners(onSyncEvent?: (collectionName: string
       'sms_events', 'sms_announcements', 'sms_courses', 'sms_logs', 'sms_settings'
     ];
 
-    // Fetch single collection
+    // Fetch single collection and overwrite local state with the server's version
     const fetchAndSaveCollection = async (colName: string) => {
       try {
         const res = await fetch(`/api/sync/get?col=${colName}`);
@@ -225,7 +225,7 @@ export function setupRealTimeSyncListeners(onSyncEvent?: (collectionName: string
           const settingsObj = Array.isArray(data) ? data[0] : data;
           newLocalStr = JSON.stringify(settingsObj);
         } else {
-          newLocalStr = JSON.stringify(data);
+          newLocalStr = JSON.stringify(data || []);
         }
 
         if (currentLocal !== newLocalStr) {
@@ -238,7 +238,7 @@ export function setupRealTimeSyncListeners(onSyncEvent?: (collectionName: string
       }
     };
 
-    // Initialize full sync from server or push local data if server is empty
+    // Initialize full sync from server and align local database with central database
     const syncAllOnConnect = async () => {
       try {
         const res = await fetch('/api/sync/get-all');
@@ -269,17 +269,18 @@ export function setupRealTimeSyncListeners(onSyncEvent?: (collectionName: string
             body: JSON.stringify({ fullData: localPayload })
           });
         } else {
-          // Server has data! Overwrite or update our local storage with the server's data
+          // Server has data! Replicate server data to local storage
           console.log('Retrieved central database. Syncing local storage tables...');
           collectionsToSync.forEach(key => {
-            if (serverDb[key]) {
+            if (serverDb[key] !== undefined) {
               let newLocalStr = '';
               if (key === 'sms_settings') {
                 const settingsObj = Array.isArray(serverDb[key]) ? serverDb[key][0] : serverDb[key];
-                newLocalStr = JSON.stringify(settingsObj);
+                newLocalStr = JSON.stringify(settingsObj || {});
               } else {
-                newLocalStr = JSON.stringify(serverDb[key]);
+                newLocalStr = JSON.stringify(serverDb[key] || []);
               }
+
               const currentLocal = localStorage.getItem(key);
               if (currentLocal !== newLocalStr) {
                 localStorage.setItem(key, newLocalStr);
@@ -336,18 +337,28 @@ export function setupRealTimeSyncListeners(onSyncEvent?: (collectionName: string
 
     connectSSE();
 
-    // Backup polling every 8 seconds in case SSE drops or is blocked
+    // Immediate sync when window is focused
+    const handleFocus = () => {
+      if (!isStopped) {
+        console.log('Window focused: triggering immediate real-time sync...');
+        syncAllOnConnect();
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+
+    // Backup polling every 3 seconds in case SSE drops, is buffered, or is blocked
     const pollingInterval = setInterval(() => {
       if (!isStopped) {
         console.log('Running periodic backup database sync check...');
         syncAllOnConnect();
       }
-    }, 8000);
+    }, 3000);
 
     return () => {
       isStopped = true;
       clearTimeout(reconnectTimeout);
       clearInterval(pollingInterval);
+      window.removeEventListener('focus', handleFocus);
       if (eventSource) {
         eventSource.close();
       }
@@ -462,6 +473,9 @@ export async function syncSingleCollection(colName: string, data: any): Promise<
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ colName, data: sanitizedData })
     });
+    
+    // Dispatch local custom event so other components/views in this tab update immediately
+    window.dispatchEvent(new CustomEvent('sms-db-sync', { detail: { collectionName: colName } }));
   } catch (e) {
     console.warn('Failed to sync changes to Express backend:', e);
   }
