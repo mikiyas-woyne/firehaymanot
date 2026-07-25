@@ -31,6 +31,7 @@ const firebaseConfig = {
 let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
 let isConfigured = false;
+const activeSyncWrites = new Set<string>();
 
 // Check if all essential Firebase configuration keys are supplied
 if (
@@ -392,6 +393,9 @@ export function setupRealTimeSyncListeners(onSyncEvent?: (collectionName: string
       try {
         const q = collection(db as Firestore, name);
         const unsub = onSnapshot(q, (snapshot) => {
+          if (activeSyncWrites.has(name)) {
+            return;
+          }
           const items: any[] = [];
           snapshot.forEach((docSnap) => {
             items.push(docSnap.data());
@@ -419,6 +423,9 @@ export function setupRealTimeSyncListeners(onSyncEvent?: (collectionName: string
     try {
       const settingsDocRef = doc(db as Firestore, 'sms_settings', 'app_config');
       const unsubSettings = onSnapshot(settingsDocRef, (docSnap) => {
+        if (activeSyncWrites.has('sms_settings')) {
+          return;
+        }
         if (docSnap.exists()) {
           const settingsData = docSnap.data();
           const currentLocal = localStorage.getItem('sms_settings');
@@ -520,6 +527,7 @@ export async function syncSingleCollection(colName: string, data: any): Promise<
   // 1. If Firebase is active, sync to Firestore
   if (isFirebaseActive() && db) {
     try {
+      activeSyncWrites.add(colName);
       if (Array.isArray(data)) {
         // Find existing documents in Firestore to identify which ones to delete (e.g. deleted items)
         const querySnapshot = await getDocs(collection(db, colName));
@@ -549,6 +557,11 @@ export async function syncSingleCollection(colName: string, data: any): Promise<
       }
     } catch (e) {
       console.error('Firebase array sync error:', e);
+    } finally {
+      // Delay releasing the lock slightly to allow Firestore local snapshot write notifications to bypass
+      setTimeout(() => {
+        activeSyncWrites.delete(colName);
+      }, 1000);
     }
   }
 
